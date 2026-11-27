@@ -68,29 +68,20 @@ import java.util.Calendar
 fun ManageScreen(
     viewModel: ScheduleViewModel,
     onBack: () -> Unit,
-    onOpenCourses: () -> Unit
+    onOpenCourses: () -> Unit,
+    showBack: Boolean = true
 ) {
     val context = LocalContext.current
-    val snackbarHostState = remember { SnackbarHostState() }
 
     val timetables by viewModel.timetables.collectAsState()
     val activeId by viewModel.activeId.collectAsState()
-    val message by viewModel.message.collectAsState()
 
     var createVisible by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<TimetableEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<TimetableEntity?>(null) }
 
-    LaunchedEffect(message) {
-        message?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.consumeMessage()
-        }
-    }
-
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -104,8 +95,12 @@ fun ManageScreen(
                     .padding(start = 4.dp, end = 8.dp, top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                if (showBack) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                } else {
+                    Spacer(Modifier.width(12.dp))
                 }
                 Text("课表管理", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.weight(1f))

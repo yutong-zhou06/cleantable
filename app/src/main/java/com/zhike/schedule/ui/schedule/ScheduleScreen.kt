@@ -131,11 +131,8 @@ fun ScheduleScreen(
     val timetable by viewModel.activeTimetable.collectAsState()
     val currentWeek by viewModel.week.collectAsState()
     val config by viewModel.config.collectAsState()
-    val message by viewModel.message.collectAsState()
-    val importPreview by viewModel.importPreview.collectAsState()
     val bgConfig by viewModel.bgConfig.collectAsState()
 
-    val snackbarHostState = remember { SnackbarHostState() }
     var menuExpanded by remember { mutableStateOf(false) }
     var editorVisible by remember { mutableStateOf(false) }
     var editingCourse by remember { mutableStateOf<CourseEntity?>(null) }
@@ -147,13 +144,6 @@ fun ScheduleScreen(
     // v0.4.3「一键更新桌面小组件」：结果逐组件展示，失败直接显示异常原文
     var widgetUpdating by remember { mutableStateOf(false) }
     var widgetReport by remember { mutableStateOf<List<WidgetRefreshResult>?>(null) }
-
-    LaunchedEffect(message) {
-        message?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.consumeMessage()
-        }
-    }
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -211,7 +201,6 @@ fun ScheduleScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
@@ -477,14 +466,6 @@ fun ScheduleScreen(
                 viewModel.delete(it)
                 editorVisible = false
             }
-        )
-    }
-
-    importPreview?.let { preview ->
-        ImportPreviewDialog(
-            preview = preview,
-            onDismiss = viewModel::dismissImportPreview,
-            onConfirm = viewModel::confirmImport
         )
     }
 }

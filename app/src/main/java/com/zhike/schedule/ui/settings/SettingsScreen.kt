@@ -79,18 +79,17 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(
     viewModel: ScheduleViewModel,
     onBack: () -> Unit,
-    onOpenBrowser: () -> Unit
+    onOpenBrowser: () -> Unit,
+    showBack: Boolean = true
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
 
     val config by viewModel.config.collectAsState()
     val timetable by viewModel.activeTimetable.collectAsState()
     val timeSlots by viewModel.timeSlots.collectAsState()
     val courses by viewModel.courses.collectAsState()
     val bgConfig by viewModel.bgConfig.collectAsState()
-    val message by viewModel.message.collectAsState()
 
     var semesterEditorVisible by remember { mutableStateOf(false) }
     var timeSlotEditorVisible by remember { mutableStateOf(false) }
@@ -98,13 +97,6 @@ fun SettingsScreen(
     // ThemeController.mode 是 Compose 状态：读它 → 保存后本页与全局同时重组
     val themeMode by ThemeController.mode
     val maxNode = maxOf(timeSlots.size, courses.maxOfOrNull { it.endNode } ?: 0, 1)
-
-    LaunchedEffect(message) {
-        message?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.consumeMessage()
-        }
-    }
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -143,8 +135,7 @@ fun SettingsScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -159,8 +150,12 @@ fun SettingsScreen(
                     .padding(start = 4.dp, end = 8.dp, top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                if (showBack) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                } else {
+                    Spacer(Modifier.size(12.dp))
                 }
                 Text("设置", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }

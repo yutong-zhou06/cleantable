@@ -76,19 +76,10 @@ fun CourseManageScreen(
     onBack: () -> Unit
 ) {
     val courses by viewModel.courses.collectAsState()
-    val message by viewModel.message.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
 
     // null = 课程列表；非 null = 进入该课程的分节详情
     var openCourseName by remember { mutableStateOf<String?>(null) }
     var selectedIds by remember { mutableStateOf(setOf<Long>()) }
-
-    LaunchedEffect(message) {
-        message?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.consumeMessage()
-        }
-    }
 
     val groups = remember(courses) {
         courses
@@ -100,8 +91,7 @@ fun CourseManageScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
