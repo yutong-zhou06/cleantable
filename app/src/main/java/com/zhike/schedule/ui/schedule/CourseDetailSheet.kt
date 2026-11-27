@@ -25,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.zhike.schedule.data.CourseEntity
@@ -46,7 +45,6 @@ private val WEEKDAY_LABELS = listOf("一", "二", "三", "四", "五", "六", "�
 @Composable
 fun CourseDetailSheet(
     course: CourseEntity,
-    week: Int,
     slots: Map<Int, TimeSlotEntity>,
     dark: Boolean,
     onDismiss: () -> Unit,
@@ -96,9 +94,6 @@ fun CourseDetailSheet(
                 Tag("周${WEEKDAY_LABELS[course.dayOfWeek.coerceIn(1, 7) - 1]}")
                 Tag("第 ${course.startNode}-${course.endNode} 节")
                 Tag(course.weekLabel())
-                if (!course.activeIn(week)) {
-                    Tag("非本周", accent = true)
-                }
             }
 
             Spacer(Modifier.height(ZhikeSpace.md))
@@ -135,7 +130,7 @@ fun CourseDetailSheet(
 }
 
 @Composable
-private fun Tag(text: String, accent: Boolean = false) {
+private fun Tag(text: String) {
     Surface(
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.surfaceVariant
@@ -143,12 +138,7 @@ private fun Tag(text: String, accent: Boolean = false) {
         Text(
             text,
             style = ZhikeType.caption,
-            color = if (accent) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            fontWeight = if (accent) FontWeight.Medium else FontWeight.Normal,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = ZhikeSpace.sm, vertical = 3.dp)
         )

@@ -102,21 +102,6 @@ fun coursesForWeek(
 }
 
 /**
- * 日视图某一天的课程，按开始节次排序。
- *
- * 与 [coursesForWeek] 的区别：这里已经限定到某一天，并且保证顺序稳定
- * （同节次再按课程名），避免日视图左右滑动时课程顺序跳动。
- */
-fun coursesForDay(
-    courses: List<CourseEntity>,
-    dayOfWeek: Int,
-    week: Int,
-    includeNonCurrent: Boolean
-): List<CourseEntity> = courses
-    .filter { it.dayOfWeek == dayOfWeek && (includeNonCurrent || it.activeIn(week)) }
-    .sortedWith(compareBy({ it.startNode }, { it.name }))
-
-/**
  * 算出「现在正在上 / 接下来要上」的课。
  *
  * 规则：

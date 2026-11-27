@@ -5,8 +5,16 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,11 +22,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -37,12 +43,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,23 +59,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhike.schedule.data.BgConfig
 import com.zhike.schedule.data.CourseEntity
-import com.zhike.schedule.data.ScheduleViewMode
 import com.zhike.schedule.data.UiPrefs
-import com.zhike.schedule.data.formatDayNumber
 import com.zhike.schedule.data.formatWeekRange
 import com.zhike.schedule.data.shiftDays
 import com.zhike.schedule.ui.common.Pill
-import com.zhike.schedule.ui.common.SegmentedControl
 import com.zhike.schedule.ui.settings.BackgroundDialog
 import com.zhike.schedule.ui.theme.ZhikeRadius
 import com.zhike.schedule.ui.theme.ZhikeSpace
 import com.zhike.schedule.ui.theme.ZhikeType
 import com.zhike.schedule.ui.theme.appDarkTheme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.util.Calendar
-
-private val WEEKDAY_LABELS = listOf("一", "二", "三", "四", "五", "六", "日")
+import kotlin.math.abs
 
 @Composable
 fun ScheduleScreen(
@@ -74,7 +78,6 @@ fun ScheduleScreen(
     onOpenBrowser: () -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val dark = appDarkTheme()
 
     val courses by viewModel.courses.collectAsState()
@@ -83,8 +86,8 @@ fun ScheduleScreen(
     val config by viewModel.config.collectAsState()
     val bgConfig by viewModel.bgConfig.collectAsState()
 
-    var viewMode by remember { mutableStateOf(UiPrefs.viewMode(context)) }
-    var showNonCurrent by remember { mutableStateOf(UiPrefs.showNonCurrent(context)) }
+    var onlyCurrentWeek by remember { mutableStateOf(UiPrefs.onlyCurrentWeek(context)) }
+    var weekStripVisible by remember { mutableStateOf(false) }
 
     var editorVisible by remember { mutableStateOf(false) }
     var editingCourse by remember { mutableStateOf<CourseEntity?>(null) }
@@ -134,19 +137,6 @@ fun ScheduleScreen(
     }
     val isCurrentWeek = currentWeek == todayWeek
 
-    val pagerState = rememberPagerState(
-        initialPage = (todayIndex - 1).coerceIn(0, 6),
-        pageCount = { 7 }
-    )
-    val selectedDay = pagerState.currentPage + 1
-
-    // 切到日视图时回到今天；周视图不干预用户当前周次
-    LaunchedEffect(viewMode) {
-        if (viewMode == ScheduleViewMode.DAY) {
-            pagerState.scrollToPage((todayIndex - 1).coerceIn(0, 6))
-        }
-    }
-
     val dayDates = remember(config, currentWeek) {
         val monday = config.mondayOf(currentWeek)
         List(7) { shiftDays(monday, it) }
@@ -176,9 +166,8 @@ fun ScheduleScreen(
         }
     }
 
-    val showTodayBar = courses.isNotEmpty() &&
-        isCurrentWeek &&
-        (viewMode == ScheduleViewMode.WEEK || selectedDay == todayIndex)
+    val showTodayBar = courses.isNotEmpty() && isCurrentWeek
+    val pullThresholdPx = with(LocalDensity.current) { 180.dp.toPx() }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -208,29 +197,35 @@ fun ScheduleScreen(
                 rangeText = weekRangeText,
                 canPrevious = currentWeek > 1,
                 canNext = currentWeek < config.totalWeeks,
+                weekStripVisible = weekStripVisible,
                 onPrevious = viewModel::previousWeek,
                 onNext = viewModel::nextWeek,
-                onToday = viewModel::jumpToToday
+                onToday = viewModel::jumpToToday,
+                onToggleWeekStrip = { weekStripVisible = !weekStripVisible }
             )
 
-            ViewControlsRow(
-                viewMode = viewMode,
-                onViewModeChange = {
-                    viewMode = it
-                    UiPrefs.saveViewMode(context, it)
-                },
-                showNonCurrent = showNonCurrent,
-                onShowNonCurrentChange = {
-                    showNonCurrent = it
-                    UiPrefs.saveShowNonCurrent(context, it)
+            FilterRow(
+                onlyCurrentWeek = onlyCurrentWeek,
+                onToggle = {
+                    onlyCurrentWeek = it
+                    UiPrefs.saveOnlyCurrentWeek(context, it)
                 }
             )
 
-            WeekStrip(
-                totalWeeks = config.totalWeeks,
-                currentWeek = currentWeek,
-                onSelect = viewModel::jumpToWeek
-            )
+            AnimatedVisibility(
+                visible = weekStripVisible,
+                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
+            ) {
+                WeekStrip(
+                    totalWeeks = config.totalWeeks,
+                    currentWeek = currentWeek,
+                    onSelect = {
+                        viewModel.jumpToWeek(it)
+                        weekStripVisible = false
+                    }
+                )
+            }
 
             if (showTodayBar) {
                 TodayBar(
@@ -255,7 +250,34 @@ fun ScheduleScreen(
                 )
             }
 
-            if (viewMode == ScheduleViewMode.WEEK) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .pointerInput(pullThresholdPx) {
+                        // Initial 阶段只观察、不消费：先于滚动和点击拿到位移，
+                        // 所以不会被课程块/滚动容器吞掉，也不影响横滑和点击。
+                        awaitEachGesture {
+                            val down = awaitFirstDown(
+                                requireUnconsumed = false,
+                                pass = PointerEventPass.Initial
+                            )
+                            var dy = 0f
+                            var dx = 0f
+                            val pointerId = down.id
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == pointerId }
+                                    ?: break
+                                dy += change.positionChange().y
+                                dx += change.positionChange().x
+                                if (!change.pressed) break
+                            }
+                            if (dy > pullThresholdPx && abs(dy) > abs(dx) * 2f) {
+                                weekStripVisible = true
+                            }
+                        }
+                    }
+            ) {
                 WeekGrid(
                     courses = courses,
                     slotByNode = slotByNode,
@@ -266,7 +288,7 @@ fun ScheduleScreen(
                     dark = dark,
                     bgConfig = bgConfig,
                     nowOffset = nowOffset,
-                    showNonCurrent = showNonCurrent,
+                    showNonCurrent = !onlyCurrentWeek,
                     onCourseClick = { detailCourse = it },
                     onEmptyClick = { day, node ->
                         editingCourse = null
@@ -278,29 +300,7 @@ fun ScheduleScreen(
                     onSwipeWeek = { direction ->
                         if (direction > 0) viewModel.nextWeek() else viewModel.previousWeek()
                     },
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                DaySelector(
-                    dates = dayDates,
-                    todayIndex = todayIndex,
-                    selectedDay = selectedDay,
-                    onSelect = { day ->
-                        scope.launch { pagerState.animateScrollToPage(day - 1) }
-                    }
-                )
-                DaySchedulePager(
-                    pagerState = pagerState,
-                    courses = courses,
-                    slots = slotByNode,
-                    week = currentWeek,
-                    showNonCurrent = showNonCurrent,
-                    todayIndex = todayIndex,
-                    isCurrentWeek = isCurrentWeek,
-                    minuteOfDay = minuteOfDay,
-                    dark = dark,
-                    onCourseClick = { detailCourse = it },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxSize()
                 )
             }
         }
@@ -309,7 +309,6 @@ fun ScheduleScreen(
     detailCourse?.let { course ->
         CourseDetailSheet(
             course = course,
-            week = currentWeek,
             slots = slotByNode,
             dark = dark,
             onDismiss = { detailCourse = null },
@@ -370,9 +369,11 @@ private fun ScheduleHeader(
     rangeText: String,
     canPrevious: Boolean,
     canNext: Boolean,
+    weekStripVisible: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onToday: () -> Unit
+    onToday: () -> Unit,
+    onToggleWeekStrip: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -380,7 +381,12 @@ private fun ScheduleHeader(
             .padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onToggleWeekStrip)
+        ) {
             Text(
                 termName,
                 fontSize = 11.5.sp,
@@ -388,12 +394,20 @@ private fun ScheduleHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                "第 $week 周",
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 2.dp)
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "第 $week 周",
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+                Text(
+                    if (weekStripVisible) "▴" else "▾",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 6.dp, top = 4.dp)
+                )
+            }
             Text(
                 rangeText,
                 fontSize = 11.5.sp,
@@ -426,47 +440,32 @@ private fun ScheduleHeader(
 }
 
 @Composable
-private fun ViewControlsRow(
-    viewMode: ScheduleViewMode,
-    onViewModeChange: (ScheduleViewMode) -> Unit,
-    showNonCurrent: Boolean,
-    onShowNonCurrentChange: (Boolean) -> Unit
+private fun FilterRow(
+    onlyCurrentWeek: Boolean,
+    onToggle: (Boolean) -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 18.dp, end = 14.dp, bottom = 6.dp),
+            .padding(start = 18.dp, end = 14.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SegmentedControl(
-            options = listOf("周", "日"),
-            selectedIndex = if (viewMode == ScheduleViewMode.WEEK) 0 else 1,
-            onSelect = {
-                onViewModeChange(
-                    if (it == 0) ScheduleViewMode.WEEK else ScheduleViewMode.DAY
-                )
-            },
-            modifier = Modifier.width(120.dp)
-        )
-
-        Spacer(Modifier.weight(1f))
-
-        val onlyCurrent = !showNonCurrent
         Surface(
             shape = RoundedCornerShape(50),
-            color = if (onlyCurrent) {
+            color = if (onlyCurrentWeek) {
                 MaterialTheme.colorScheme.primary
             } else {
                 MaterialTheme.colorScheme.surfaceVariant
             },
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .clickable { onShowNonCurrentChange(!showNonCurrent) }
+                .clickable { onToggle(!onlyCurrentWeek) }
         ) {
             Text(
                 "只看本周",
                 style = ZhikeType.label,
-                color = if (onlyCurrent) {
+                color = if (onlyCurrentWeek) {
                     MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -504,63 +503,6 @@ private fun WeekStrip(
                 selected = week == currentWeek,
                 onClick = { onSelect(week) }
             )
-        }
-    }
-}
-
-@Composable
-private fun DaySelector(
-    dates: List<Long>,
-    todayIndex: Int,
-    selectedDay: Int,
-    onSelect: (Int) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        for (day in 1..7) {
-            val selected = day == selectedDay
-            val isToday = day == todayIndex
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { onSelect(day) }
-            ) {
-                Column(
-                    modifier = Modifier.padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        WEEKDAY_LABELS[day - 1],
-                        style = ZhikeType.caption,
-                        color = when {
-                            selected -> MaterialTheme.colorScheme.onPrimary
-                            isToday -> MaterialTheme.colorScheme.primary
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                    Text(
-                        formatDayNumber(dates[day - 1]),
-                        style = ZhikeType.label,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = when {
-                            selected -> MaterialTheme.colorScheme.onPrimary
-                            isToday -> MaterialTheme.colorScheme.primary
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                }
-            }
         }
     }
 }
