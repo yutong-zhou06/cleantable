@@ -1,8 +1,16 @@
-# Obsession · 无广告课表 Android 应用
+# 执课 · 无广告课表 Android 应用
 
 > 一个从零构建的、**完全没有广告与账号体系**的高校课表应用。
 > 起因：原 WakeUp 课程表在被收购后加入开屏广告与搜题模块，安装包从 5MB 膨胀到 30MB，
 > 大量老用户流失。这个项目要回到「专注课表、数据不出手机」的形态。
+
+## 文档索引
+
+| 文档 | 用途 |
+| --- | --- |
+| [CHANGELOG.md](CHANGELOG.md) | **更新记录**：每次实际改动做了什么、影响哪些用户行为（当前 1.0.1） |
+| [项目说明.md](项目说明.md) | **长期维护必读**：目录结构、数据模型、碰不得的关键机制、发版清单、已知欠账 |
+| 本文 | 对外介绍：为什么这么做、已实现什么、怎么构建、验收要点 |
 
 ---
 
@@ -44,7 +52,7 @@
 1. **不反编译当前商业版（6.x / v6.4.x）APK**。它已是作业帮旗下北京日光轨迹的闭源衍生版本，
    逆向并分发去广告补丁违反用户协议、侵犯著作权，且无法通过任何应用商店审核。
 2. **不使用「WakeUp课程表」名称、图标与官方素材**。Apache-2.0 授予的是代码使用权，不含商标授权。
-   本项目使用自有名称「Obsession」（包名 `com.obsession.schedule`）与自有视觉。
+   本项目使用自有名称「执课」（包名 `com.zhike.schedule`）与自有视觉。
 3. **不使用原作者的签名密钥**。原仓库 `app/build.gradle` 中硬编码了 `keyAlias 'yzune'` /
    `keyPassword '11166511'`，那是原作者的个人签名，必须彻底废弃。
 4. **不模拟登录教务系统、不联网抓取课表**。应用只读用户自己另存的本地 HTML 文件，
@@ -245,7 +253,7 @@ compileSdk 34 / minSdk 24 / targetSdk 34
 
 常见问题：
 - 设备下拉为空 → 换一根数据线；或下拉手机通知栏，把 USB 用途改成「传输文件」
-- Run 报 `INSTALL_FAILED_*` → 先在手机上卸载旧版 Obsession 再点 ▶
+- Run 报 `INSTALL_FAILED_*` → 先在手机上卸载旧版执课再点 ▶
 - Sync 报 JDK 错误 → `Settings → Build Tools → Gradle → Gradle JDK` 选 Embedded JDK (jbr-21)
 
 ### 方式 B：命令行
@@ -277,7 +285,7 @@ BUILD SUCCESSFUL
 编译警告：0
 
 ./gradlew testDebugUnitTest
-44 tests completed, 0 failed
+84 tests completed, 0 failed
 ```
 
 > 单元测试夹具（`app/src/test/resources/html/`）取自**真实教务页面导出**，不是手搓的理想 HTML：
@@ -319,6 +327,22 @@ java -classpath 'E:\path\to\project\gradle\wrapper\gradle-wrapper.jar' \
 
 ### 已完成
 
+**v1.0.1**（2026-11-26）
+
+- [x] 修复主课表改「起始周 / 结束周 / 开始节 / 连堂」后保存不生效
+      （数字输入框只在失焦时上报，点「保存」不会让输入框失焦）
+- [x] 建立 `CHANGELOG.md` 与 `项目说明.md`，此后每次实际改动都留记录
+- [x] 单测增至 84 项
+
+**v1.0**
+
+- [x] 应用正式更名 **执课**，包名由 `com.obsession.schedule` 改为 `com.zhike.schedule`
+- [x] 正式签名发布（v1 + v2 + v3 三方案签名，非 debug 证书）
+- [x] 四个桌面小组件全新重写（周视图 4×2 / 日视图 4×2 / 近日课程 / 今日课程 2×2），
+      均可上下滑动；样式规格固化为浅深主题 + 按课程配色 + 最大字号
+- [x] 小组件支持点击任意位置进入应用
+- [x] 新增隐私政策：首次启动展示同意弹窗，设置页「关于」可随时查看
+
 **v0.1.0**
 
 - [x] 项目骨架与构建链路（实测 `assembleDebug` 通过，产出 9.9MB APK）
@@ -336,6 +360,8 @@ java -classpath 'E:\path\to\project\gradle\wrapper\gradle-wrapper.jar' \
 > 注意：`applicationId` 由 `com.cleantable.schedule` 改为 `com.obsession.schedule`，
 > 因此 v0.1.1 会作为**一个全新应用**安装，与已装的 v0.1.0 并存，不会覆盖。
 > 老课表可通过「导出 → 在新应用里导入」迁移。
+>
+> 后续 v1.0 再次更名：`applicationId` 现为 `com.zhike.schedule`，见上方 v1.0 记录。
 
 
 **v0.2**（已交付 2026-09-15）

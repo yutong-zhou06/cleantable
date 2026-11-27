@@ -1,5 +1,5 @@
 # 保留 Room 生成的实体构造信息
--keep class com.obsession.schedule.data.** { *; }
+-keep class com.zhike.schedule.data.** { *; }
 
 # Gson 反射所需
 -keepattributes Signature

@@ -15,19 +15,20 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "com.obsession.schedule"
+    namespace = "com.zhike.schedule"
     compileSdk = 34
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "com.obsession.schedule"
+        applicationId = "com.zhike.schedule"
         minSdk = 24
         targetSdk = 34
         // 版本号规则（自 v1.0 起）：
-        // versionCode = 主版本*100 + 次版本*10（1.0→100，1.1→110，2.0→200）
+        // versionCode = 主版本*100 + 次版本*10 + 修订号（1.0.0→100，1.0.1→101，1.1.0→110，2.0.0→200）
         // versionName：0.x 为内测；1.x 为正式版，重大更新才升 2.x
-        versionCode = 100
-        versionName = "1.0"
+        // 每次发版都要在 CHANGELOG.md 顶部补一条，记录改了什么是给用户看的，不是给自己看的
+        versionCode = 101
+        versionName = "1.0.1"
 
         vectorDrawables { useSupportLibrary = true }
     }

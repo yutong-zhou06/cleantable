@@ -1,4 +1,4 @@
-# Generate Obsession launcher icons from tools/icon_src.png (ASCII path is intentional).
+# Generate Zhike launcher icons from tools/icon_src.png (ASCII path is intentional).
 # Layers:
 #   foreground : whole artwork scaled to 87% of the 108dp canvas (system mask trims the white rim)
 #   background : solid #14161F so mask edges never flash white

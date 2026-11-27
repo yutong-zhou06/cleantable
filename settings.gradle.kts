@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Obsession"
+rootProject.name = "Zhike"
 include(":app")

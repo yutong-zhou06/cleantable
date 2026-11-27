@@ -1,8 +1,14 @@
 # -*- coding: utf-8 -*-
-"""生成软著登记用的《执课软件 V0.7.0 用户手册》.docx
-页眉：执课软件 V0.7.0；页脚：页码；含封面/目录/正文 + 截图占位。
+"""生成软著登记用的《执课课表软件 V1.0 用户手册》.docx
+页眉：执课课表软件 V1.0；页脚：页码；含封面/目录/正文 + 截图占位。
+
+命名依据（软著全称规范：品牌 + 产品用途与功能 + “软件”）：
+    全称「执课课表软件」/ 简称「执课」/ 版本 V1.0
+App 应用名（商店名、备案名）为「执课」，与软著**简称**一致，
+满足小米备案规范「应用名称可与软著全称或简称一致」的要求。
 """
 import os
+from PIL import Image
 from docx import Document
 from docx.shared import Pt, RGBColor, Cm
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
@@ -10,9 +16,34 @@ from docx.enum.section import WD_SECTION
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 
-SOFT_NAME = "执课软件"
-VERSION = "V0.7.0"
-HOLDER = "（著作权人姓名，登记时替换）"
+SOFT_NAME = "执课课表软件"   # 软著全称（须以「软件」等结尾）
+SHORT_NAME = "执课"          # 软著简称（与 App 应用名 / 商店名 / 备案名一致）
+VERSION = "V1.0"
+HOLDER = "＿＿＿＿＿＿＿＿（与软著申请表中的著作权人一致）"
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+SHOT_DIR = os.path.normpath(os.path.join(_HERE, "..", "docs", "软著", "screenshots"))
+_fig_no = 0
+
+# 图注文字 -> 截图文件名（对应 tools/prep_manual_shots.py 的输出）
+SHOT_MAP = {
+    "安装包安装确认界面": "01_安装确认.png",
+    "主界面 - 周课表视图": "02_周课表.png",
+    "课表管理页": "03_课表管理.png",
+    "已添加课程页": "04_已添加课程.png",
+    "设置页": "05_设置.png",
+    "跳转周次面板": "06_跳转周次.png",
+    "添加课程编辑窗口": "07_添加课程.png",
+    "课程编辑窗口": "08_课程编辑.png",
+    "学期设置窗口": "09_学期设置.png",
+    "每节课时间编辑页": "10_每节课时间.png",
+    "课表背景设置窗口": "11_课表背景.png",
+    "主题模式切换": "12_主题切换.png",
+    "内置浏览器导入教务课表": "13_教务导入.png",
+    "导入课表文件": "14_导入文件.png",
+    "导出课表文件": "15_导出文件.png",
+    "桌面小组件": "16_桌面小组件.png",
+}
 
 DOC = Document()
 
@@ -54,23 +85,27 @@ def heading(text, level=1):
     return p
 
 def shot(desc):
-    """截图占位框"""
+    """插入真机截图 + 图注（截图由 tools/prep_manual_shots.py 生成）"""
+    global _fig_no
+    _fig_no += 1
+    path = os.path.normpath(os.path.join(SHOT_DIR, SHOT_MAP[desc]))
     p = DOC.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_before = Pt(4)
-    p.paragraph_format.space_after = Pt(8)
-    # 占位：带边框的段落
-    pPr = p._p.get_or_add_pPr()
-    pbdr = OxmlElement("w:pBdr")
-    for edge in ("top", "left", "bottom", "right"):
-        e = OxmlElement(f"w:{edge}")
-        e.set(qn("w:val"), "dashed")
-        e.set(qn("w:sz"), "6")
-        e.set(qn("w:color"), "AAAAAA")
-        pbdr.append(e)
-    pPr.append(pbdr)
-    r = p.add_run(f"〔截图占位〕{desc}\n（请替换为软件实际运行界面截图）")
-    set_run_font(r, east="宋体", size=10, color=(0x88, 0x88, 0x88))
+    p.paragraph_format.space_before = Pt(6)
+    p.paragraph_format.space_after = Pt(2)
+    p.paragraph_format.keep_with_next = True      # 图片与图注不许分页
+    run = p.add_run()
+    if os.path.exists(path):
+        w, h = Image.open(path).size
+        run.add_picture(path, width=Cm(min(7.4, 20.0 * w / h)))   # 高度不超过 ~20cm
+    else:
+        set_run_font(run, east="宋体", size=10, color=(0xCC, 0x00, 0x00))
+        run.text = f"〔截图缺失：{SHOT_MAP[desc]}〕"
+    cap = DOC.add_paragraph()
+    cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    cap.paragraph_format.space_after = Pt(10)
+    r2 = cap.add_run(f"图 {_fig_no}　{desc}")
+    set_run_font(r2, east="宋体", size=9, color=(0x66, 0x66, 0x66))
 
 # ---------- 页眉页脚 ----------
 sec = DOC.sections[0]
@@ -105,6 +140,7 @@ for _ in range(5):
     para("", space_after=0)
 para(SOFT_NAME, east="黑体", size=30, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=10)
 para("（用户手册）", east="宋体", size=16, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=30)
+para(f"软件简称：{SHORT_NAME}", east="宋体", size=14, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=10)
 para(f"软件版本：{VERSION}", east="宋体", size=14, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=10)
 para(f"著作权人：{HOLDER}", east="宋体", size=14, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=10)
 para("开发完成日期：2026 年 9 月", east="宋体", size=14, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=10)
@@ -117,6 +153,7 @@ toc = [
     "    1.1  软件简介",
     "    1.2  主要功能",
     "    1.3  运行环境",
+    "    1.4  开发背景与技术实现",
     "2  安装与卸载",
     "    2.1  安装方法",
     "    2.2  卸载方法",
@@ -165,6 +202,17 @@ heading("1.3  运行环境", 2)
 para("操作系统：Android 7.0（API 24）及以上版本；", indent=0.74)
 para("存储空间：约 30 MB；", indent=0.74)
 para("网络环境：仅在“从教务网站导入课表”时需访问互联网，其余功能均可离线使用。", indent=0.74)
+heading("1.4  开发背景与技术实现", 2)
+para("开发背景：市面上多数课表类软件附带广告、要求注册账号并上传课程数据，用户在使用中常受广告打扰，"
+     "也对个人课程信息的去向存在顾虑。本软件以“干净、离线、无账号”为目标自主设计开发，"
+     "面向在校学生提供纯粹的课程安排管理功能。")
+para("技术实现：软件采用 Kotlin 语言开发，界面基于 Jetpack Compose 声明式 UI 框架构建；"
+     "数据持久化使用 Room 数据库（SQLite），在本地保存课程、作息与课表配置；"
+     "课表主界面的周网格布局、周次切换与翻页动画由 Composable 组合与动画 API 自行实现；"
+     "课表文件解析模块（HTML / MHTML）为独立实现的纯 JVM 模块，负责页面结构识别、"
+     "字符编码探测与课程数据抽取，并配有单元测试；桌面小组件基于 Android AppWidget 框架，"
+     "采用 RemoteViews 与 ListView + RemoteViewsService 方案实现列表滚动与点击交互。"
+     "全部业务逻辑在设备本地完成，不依赖任何服务端。", indent=0.74)
 
 # ---------- 2 安装卸载 ----------
 heading("2  安装与卸载", 1)
@@ -224,14 +272,17 @@ para("在设置页“外观”分组下，可在“浅色 / 深色 / 跟随系�
 shot("主题模式切换")
 heading("4.8  从教务网站导入课表", 2)
 para("在设置页点击“从教务网站导入”，打开内置浏览器并跳转至教务系统登录页。用户自行登录后，"
-     "软件会自动识别页面中的课程表并高亮提示，点击“一键导入”即可将课表解析并导入，导入前会弹出预览确认。")
+     "软件会自动识别页面中的课程表并高亮提示，点击“一键导入”即可将课表解析并导入，导入前会弹出预览确认。"
+     "下图为该功能的入口界面，在此输入本校教务系统的网址后进入。")
 shot("内置浏览器导入教务课表")
 heading("4.9  导入课表文件", 2)
 para("在设置页点击“导入课表文件”，可从文件管理器选择 HTML / MHTML 课表文件或此前导出的 JSON 备份文件，"
-     "软件解析后弹出预览，确认后导入。也可通过其他应用“分享”或文件管理器“打开方式”将文件发送给本软件导入。")
+     "软件解析后弹出预览，确认后导入。也可通过其他应用“分享”或文件管理器“打开方式”将文件发送给本软件导入。"
+     "下图为课表主界面右上角菜单中的该入口（红框标注）。")
 shot("导入课表文件")
 heading("4.10  导出课表文件", 2)
-para("在设置页点击“导出课表文件”，可将当前课表数据导出为 JSON 备份文件，用于备份或在其他设备上导入。")
+para("在设置页点击“导出课表文件”，可将当前课表数据导出为 JSON 备份文件，用于备份或在其他设备上导入。"
+     "下图为课表主界面右上角菜单中的该入口（红框标注）。")
 shot("导出课表文件")
 heading("4.11  桌面小组件", 2)
 para("在系统桌面长按空白处进入“小组件”列表，选择“执课”的四种小组件之一添加到桌面："
@@ -242,9 +293,10 @@ shot("桌面小组件")
 # ---------- 5 FAQ ----------
 heading("5  常见问题", 1)
 faq = [
-    ("Q1：为什么添加课程时“节次”只能输入两位数？",
-     "A：旧版本曾存在输入框不允许清空的问题，本版本已修复。填写节次时可直接清空后输入任意正整数，"
-     "退出输入框后自动按有效范围修正。"),
+    ("Q1：添加课程时，“节次”和“周次”该怎么填写？",
+     "A：节次填写课程占用的第几节课（如 1、3、12），周次填写该课程所在的周次范围（如 1-16）。"
+     "输入框允许先清空再重新输入，离开输入框后系统会自动按有效范围修正；"
+     "若填入的数字超出有效范围，输入框会以红色提示。"),
     ("Q2：导入教务课表失败怎么办？",
      "A：请确认已正确登录教务系统并停留在课表页面；如仍失败，可先将课表页面“另存为 HTML 文件”，"
      "再通过“导入课表文件”功能导入。"),
