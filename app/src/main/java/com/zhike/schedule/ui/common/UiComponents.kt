@@ -192,7 +192,11 @@ fun Pill(
         modifier = modifier
             .clip(RoundedCornerShape(ZhikeRadius.sm))
             .background(
-                if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+                if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                }
             )
             .clickable(onClick = onClick)
             .padding(horizontal = ZhikeSpace.md, vertical = ZhikeSpace.sm)

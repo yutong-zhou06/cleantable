@@ -104,6 +104,30 @@ class ScheduleLayoutTest {
     }
 
     @Test
+    fun coursesForDay_filtersByDayAndNonCurrentSwitch() {
+        val monday = course(1, day = 1, start = 1)
+        val thursdayActive = course(2, day = 4, start = 1)
+        val thursdayGhost = course(3, day = 4, start = 5, startWeek = 2, endWeek = 8)
+        val all = listOf(monday, thursdayGhost, thursdayActive)
+
+        val withGhost = coursesForDay(all, dayOfWeek = 4, week = 9, includeNonCurrent = true)
+        val withoutGhost = coursesForDay(all, dayOfWeek = 4, week = 9, includeNonCurrent = false)
+
+        assertEquals(listOf(2L, 3L), withGhost.map { it.id })
+        assertEquals(listOf(2L), withoutGhost.map { it.id })
+    }
+
+    @Test
+    fun coursesForDay_sortsSameStartByName() {
+        val beta = course(1, day = 4, start = 1, name = "Beta")
+        val alpha = course(2, day = 4, start = 1, name = "Alpha")
+
+        val result = coursesForDay(listOf(beta, alpha), dayOfWeek = 4, week = 9, includeNonCurrent = true)
+
+        assertEquals(listOf(2L, 1L), result.map { it.id })
+    }
+
+    @Test
     fun nextCourseMoment_returnsOngoingCourse() {
         val morning = course(1, day = 4, start = 1)
         val english = course(2, day = 4, start = 3)

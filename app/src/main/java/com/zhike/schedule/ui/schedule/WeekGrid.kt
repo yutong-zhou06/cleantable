@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -81,6 +82,7 @@ fun WeekGrid(
     dark: Boolean,
     bgConfig: BgConfig,
     nowOffset: Dp?,
+    showNonCurrent: Boolean,
     onCourseClick: (CourseEntity) -> Unit,
     onEmptyClick: (day: Int, node: Int) -> Unit,
     onLongPressGrid: () -> Unit,
@@ -226,6 +228,7 @@ fun WeekGrid(
                                 isToday = day == todayIndex,
                                 dark = dark,
                                 metrics = metrics,
+                                showNonCurrent = showNonCurrent,
                                 onCourseClick = onCourseClick,
                                 onEmptyClick = onEmptyClick,
                                 onLongPressGrid = onLongPressGrid,
@@ -263,14 +266,15 @@ private fun DayColumn(
     isToday: Boolean,
     dark: Boolean,
     metrics: GridMetrics,
+    showNonCurrent: Boolean,
     onCourseClick: (CourseEntity) -> Unit,
     onEmptyClick: (day: Int, node: Int) -> Unit,
     onLongPressGrid: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val groups = remember(courses, day, week, maxNode) {
+    val groups = remember(courses, day, week, maxNode, showNonCurrent) {
         courses
-            .filter { it.dayOfWeek == day && it.activeIn(week) }
+            .filter { it.dayOfWeek == day && (showNonCurrent || it.activeIn(week)) }
             .sortedBy { it.startNode }
             .groupByOverlap(maxNode)
     }
@@ -299,6 +303,7 @@ private fun DayColumn(
                     height = blockHeight,
                     dark = dark,
                     metrics = metrics,
+                    ghost = !group.first().activeIn(week),
                     onClick = { onCourseClick(group.first()) },
                     onLongClick = onLongPressGrid
                 )
@@ -308,6 +313,7 @@ private fun DayColumn(
                     height = blockHeight,
                     dark = dark,
                     metrics = metrics,
+                    week = week,
                     onCourseClick = onCourseClick,
                     onLongClick = onLongPressGrid
                 )
@@ -334,6 +340,7 @@ private fun CourseBlock(
     height: Dp,
     dark: Boolean,
     metrics: GridMetrics,
+    ghost: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -355,6 +362,7 @@ private fun CourseBlock(
                 scaleX = scale
                 scaleY = scale
             }
+            .alpha(if (ghost) 0.45f else 1f)
             .clip(RoundedCornerShape(9.dp))
             .background(colors.container)
             .combinedClickable(
@@ -412,6 +420,7 @@ private fun SplitCourseBlock(
     height: Dp,
     dark: Boolean,
     metrics: GridMetrics,
+    week: Int,
     onCourseClick: (CourseEntity) -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -429,6 +438,7 @@ private fun SplitCourseBlock(
                 val colors = remember(course.colorArgb, dark) {
                     courseColors(course.colorArgb, dark)
                 }
+                val ghost = !course.activeIn(week)
                 val interaction = remember { MutableInteractionSource() }
                 val pressed by interaction.collectIsPressedAsState()
                 val scale by animateFloatAsState(
@@ -444,6 +454,7 @@ private fun SplitCourseBlock(
                             scaleX = scale
                             scaleY = scale
                         }
+                        .alpha(if (ghost) 0.45f else 1f)
                         .clip(RoundedCornerShape(9.dp))
                         .background(colors.container)
                         .combinedClickable(
