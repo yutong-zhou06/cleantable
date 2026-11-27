@@ -104,14 +104,15 @@ import java.io.InputStream
 import java.util.Calendar
 import kotlin.math.abs
 
-private val TIME_COLUMN_WIDTH = 46.dp
-private val ROW_HEIGHT = 56.dp
+private val GRID_METRICS = GridMetrics.Standard
+private val TIME_COLUMN_WIDTH = GRID_METRICS.timeColumnWidth
+private val ROW_HEIGHT = GRID_METRICS.rowHeight
 
 /**
  * v0.2 真机反馈「表头日期显示不全」的修复：星期 + 日期两行文字加上行距
  * 至少要 40dp，之前给的 36dp 太挤，这里放宽到 46dp 并去掉多余行距。
  */
-private val DOW_HEADER_HEIGHT = 46.dp
+private val DOW_HEADER_HEIGHT = GRID_METRICS.dayHeaderHeight
 private val WEEKDAY_LABELS = listOf("一", "二", "三", "四", "五", "六", "日")
 
 @Composable
@@ -973,29 +974,6 @@ private fun EmptyCell(height: Dp, isToday: Boolean) {
                 color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
             )
     )
-}
-
-/**
- * 把一天内的课程按时间重叠分组成若干块。
- *
- * 采用「链式合并」：只要新课的开始节次不晚于当前组已覆盖到的最后一节，
- * 就并进同一组。这样 A 与 B 重叠、B 与 C 重叠时三节课会合并成一组统一分栏，
- * 避免出现宽度各不相同的碎片。
- */
-private fun List<CourseEntity>.groupByOverlap(maxNode: Int): List<List<CourseEntity>> {
-    val groups = mutableListOf<MutableList<CourseEntity>>()
-    var covered = -1
-    for (course in this) {
-        val end = course.endNode.coerceAtMost(maxNode)
-        if (groups.isEmpty() || course.startNode > covered) {
-            groups.add(mutableListOf(course))
-            covered = end
-        } else {
-            groups.last().add(course)
-            if (end > covered) covered = end
-        }
-    }
-    return groups
 }
 
 /** 1 = 周一 … 7 = 周日 */
