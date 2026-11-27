@@ -157,8 +157,6 @@ fun AppShell(viewModel: ScheduleViewModel) {
                 when (target) {
                     AppTab.SCHEDULE -> ScheduleScreen(
                         viewModel = viewModel,
-                        onOpenManage = { tab = AppTab.COURSES },
-                        onOpenSettings = { tab = AppTab.SETTINGS },
                         onOpenBrowser = { openBrowser(context) }
                     )
 

@@ -18,7 +18,9 @@ data class GridMetrics(
     val timeColumnWidth: Dp = 46.dp,
     val dayHeaderHeight: Dp = 46.dp,
     val courseNameSize: TextUnit = 10.sp,
+    val courseNameLineHeight: TextUnit = 12.sp,
     val courseRoomSize: TextUnit = 8.5.sp,
+    val courseRoomLineHeight: TextUnit = 10.sp,
     val showRoom: Boolean = true,
     val showTimeRange: Boolean = true
 ) {
@@ -37,14 +39,18 @@ fun GridMetrics.withDensity(density: CourseDensity): GridMetrics = when (density
     CourseDensity.COMPACT -> copy(
         rowHeight = 48.dp,
         courseNameSize = 9.sp,
-        courseRoomSize = 8.sp
+        courseNameLineHeight = 11.sp,
+        courseRoomSize = 8.sp,
+        courseRoomLineHeight = 9.sp
     )
 
     CourseDensity.STANDARD -> this
     CourseDensity.COMFORTABLE -> copy(
         rowHeight = 64.dp,
         courseNameSize = 11.sp,
-        courseRoomSize = 9.sp
+        courseNameLineHeight = 13.sp,
+        courseRoomSize = 9.sp,
+        courseRoomLineHeight = 11.sp
     )
 }
 
@@ -138,6 +144,38 @@ fun nextCourseMoment(
 /** 周次条的完整数据源，保证 1..total 连续且至少有一个值。 */
 fun weekNumbers(totalWeeks: Int): List<Int> =
     (1..totalWeeks.coerceAtLeast(1)).toList()
+
+/**
+ * 当前时间线在网格中的纵向偏移（从星期表头下方算起，已包含表头高度）。
+ *
+ * 规则：
+ * - 落在某一节的时间范围内 → 按分钟比例插在这节内部；
+ * - 落在两节之间的空档 → 贴在上一节的底边；
+ * - 第一节课之前、最后一节之后、或作息缺失 → 不画线（返回 null）。
+ */
+fun nowLineOffset(
+    slots: List<TimeSlotEntity>,
+    minuteOfDay: Int,
+    rowHeight: Dp,
+    headerHeight: Dp
+): Dp? {
+    val ordered = slots.sortedBy { it.node }
+    for (slot in ordered) {
+        val start = slot.start?.totalMinutes ?: continue
+        val end = slot.end?.totalMinutes ?: continue
+        if (minuteOfDay in start until end) {
+            val fraction = if (end == start) 0f else (minuteOfDay - start).toFloat() / (end - start)
+            return headerHeight + rowHeight * (slot.node - 1 + fraction)
+        }
+    }
+
+    val before = ordered.lastOrNull { (it.end?.totalMinutes ?: -1) <= minuteOfDay }
+    val after = ordered.firstOrNull { (it.start?.totalMinutes ?: Int.MAX_VALUE) > minuteOfDay }
+    if (before != null && after != null && after.node == before.node + 1) {
+        return headerHeight + rowHeight * before.node
+    }
+    return null
+}
 
 /**
  * 课程页搜索：课程名、教师、教室任一命中即保留整门课的分节。

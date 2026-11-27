@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -67,9 +68,11 @@ import com.zhike.schedule.ui.schedule.ScheduleViewModel
 import com.zhike.schedule.ui.theme.ThemeController
 import com.zhike.schedule.ui.theme.ThemeMode
 import com.zhike.schedule.ui.theme.appDarkTheme
+import com.zhike.schedule.widget.WidgetRefreshResult
 import com.zhike.schedule.widget.WidgetRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 设置页。设置按「这张课表」分组：学期、作息、背景都跟着当前课表走，
@@ -94,6 +97,8 @@ fun SettingsScreen(
     var semesterEditorVisible by remember { mutableStateOf(false) }
     var timeSlotEditorVisible by remember { mutableStateOf(false) }
     var bgDialogVisible by remember { mutableStateOf(false) }
+    var widgetRefreshing by remember { mutableStateOf(false) }
+    var widgetReport by remember { mutableStateOf<List<WidgetRefreshResult>?>(null) }
     // ThemeController.mode 是 Compose 状态：读它 → 保存后本页与全局同时重组
     val themeMode by ThemeController.mode
     val maxNode = maxOf(timeSlots.size, courses.maxOfOrNull { it.endNode } ?: 0, 1)
@@ -219,6 +224,21 @@ fun SettingsScreen(
                 SettingsRow(Icons.AutoMirrored.Filled.Send, "导出课表文件", "备份为 JSON") {
                     exportLauncher.launch("执课-课表备份.json")
                 }
+                SettingsRow(
+                    Icons.Default.Refresh,
+                    "更新桌面小组件",
+                    if (widgetRefreshing) "正在重建…" else "强制重建并重新下发"
+                ) {
+                    if (!widgetRefreshing) {
+                        widgetRefreshing = true
+                        scope.launch {
+                            widgetReport = withContext(Dispatchers.IO) {
+                                WidgetRegistry.refreshAllForcedWithReport(context)
+                            }
+                            widgetRefreshing = false
+                        }
+                    }
+                }
             }
 
             SectionTitle("外观")
@@ -333,6 +353,62 @@ fun SettingsScreen(
             onClear = {
                 viewModel.saveBackground(BgConfig(mask = bgConfig.mask))
                 bgDialogVisible = false
+            }
+        )
+    }
+
+    if (widgetReport != null) {
+        val report = widgetReport.orEmpty()
+        AlertDialog(
+            onDismissRequest = { widgetReport = null },
+            title = { Text("桌面小组件更新结果") },
+            text = {
+                Column {
+                    report.forEach { result ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 5.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(result.widget, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                when {
+                                    !result.placed -> "未放置"
+                                    result.ok -> "✓ 已重建"
+                                    else -> "✗ 失败"
+                                },
+                                color = when {
+                                    !result.placed -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    result.ok -> Color(0xFF1D9E75)
+                                    else -> MaterialTheme.colorScheme.error
+                                },
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                        result.error?.let { err ->
+                            Text(
+                                "原因：$err",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
+                        }
+                    }
+                    if (report.all { it.ok }) {
+                        Text(
+                            "已强制重建并重新下发（列表由系统异步重新加载）。若 1～2 秒后桌面画面仍未变，" +
+                                "问题就在桌面一侧 —— 启动器缓存了旧画面，或组件实例本身已失效：" +
+                                "把组件删掉重新添加一次即可恢复。",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { widgetReport = null }) { Text("好") }
             }
         )
     }

@@ -67,14 +67,22 @@ fun CourseEditorDialog(
     maxNode: Int,
     onDismiss: () -> Unit,
     onSave: (CourseEntity) -> Unit,
-    onDelete: ((CourseEntity) -> Unit)? = null
+    onDelete: ((CourseEntity) -> Unit)? = null,
+    presetDay: Int? = null,
+    presetNode: Int? = null
 ) {
     val isEdit = initial != null
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var teacher by remember { mutableStateOf(initial?.teacher ?: "") }
     var room by remember { mutableStateOf(initial?.room ?: "") }
-    var day by remember { mutableStateOf(initial?.dayOfWeek ?: 1) }
-    var startNode by remember { mutableStateOf(initial?.startNode ?: 1) }
+    var day by remember {
+        mutableStateOf((initial?.dayOfWeek ?: presetDay ?: 1).coerceIn(1, 7))
+    }
+    var startNode by remember {
+        mutableStateOf(
+            (initial?.startNode ?: presetNode ?: 1).coerceIn(1, maxNode.coerceAtLeast(1))
+        )
+    }
     var step by remember { mutableStateOf(initial?.step ?: 1) }
     var startWeek by remember { mutableStateOf(initial?.startWeek ?: 1) }
     var endWeek by remember { mutableStateOf(initial?.endWeek ?: 16) }

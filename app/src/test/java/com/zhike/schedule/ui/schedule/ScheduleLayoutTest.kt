@@ -4,6 +4,7 @@ import com.zhike.schedule.data.CourseEntity
 import com.zhike.schedule.data.TimeSlotEntity
 import com.zhike.schedule.data.WEEK_TYPE_EVEN
 import com.zhike.schedule.data.WEEK_TYPE_ODD
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -197,6 +198,41 @@ class ScheduleLayoutTest {
         assertEquals(1, weekNumbers(16).first())
         assertEquals(16, weekNumbers(16).last())
         assertEquals(listOf(1), weekNumbers(0))
+    }
+
+    @Test
+    fun nowLineOffset_interpolatesInsideCurrentSlot() {
+        val offset = nowLineOffset(
+            slots = slots,
+            minuteOfDay = 10 * 60 + 35,
+            rowHeight = 56.dp,
+            headerHeight = 46.dp
+        )
+
+        val expected = 46f + 56f * (2 + 35f / 45f)
+        assertEquals(expected, offset!!.value, 0.01f)
+    }
+
+    @Test
+    fun nowLineOffset_sitsAtBoundaryBetweenSlots() {
+        val offset = nowLineOffset(
+            slots = slots,
+            minuteOfDay = 9 * 60 + 45,
+            rowHeight = 56.dp,
+            headerHeight = 46.dp
+        )
+
+        assertEquals(46f + 56f * 2, offset!!.value, 0.01f)
+    }
+
+    @Test
+    fun nowLineOffset_isNullOutsideClassHours() {
+        assertNull(
+            nowLineOffset(slots, 7 * 60, rowHeight = 56.dp, headerHeight = 46.dp)
+        )
+        assertNull(
+            nowLineOffset(slots, 12 * 60, rowHeight = 56.dp, headerHeight = 46.dp)
+        )
     }
 
     @Test

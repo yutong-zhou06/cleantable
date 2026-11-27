@@ -1,0 +1,558 @@
+package com.zhike.schedule.ui.schedule
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zhike.schedule.data.BgConfig
+import com.zhike.schedule.data.CourseEntity
+import com.zhike.schedule.data.TimeSlotEntity
+import com.zhike.schedule.data.formatDayNumber
+import com.zhike.schedule.ui.theme.courseColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+
+private val WEEKDAY_LABELS = listOf("一", "二", "三", "四", "五", "六", "日")
+
+/**
+ * 周视图网格。
+ *
+ * 背景图只铺这片区域（星期表头 + 网格），顶部学期/周次区域保持干净。
+ * 连堂用「游标推进」，重叠课程交给 groupByOverlap 分组后等宽分栏。
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun WeekGrid(
+    courses: List<CourseEntity>,
+    slotByNode: Map<Int, TimeSlotEntity>,
+    maxNode: Int,
+    week: Int,
+    dayDates: List<Long>,
+    todayIndex: Int,
+    dark: Boolean,
+    bgConfig: BgConfig,
+    nowOffset: Dp?,
+    onCourseClick: (CourseEntity) -> Unit,
+    onEmptyClick: (day: Int, node: Int) -> Unit,
+    onLongPressGrid: () -> Unit,
+    onSwipeWeek: (direction: Int) -> Unit,
+    modifier: Modifier = Modifier,
+    metrics: GridMetrics = GridMetrics.Standard
+) {
+    val backdrop = rememberBackdropBitmap(bgConfig.uri)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                // 水平累计拖动超过阈值判定为翻周；竖向滚动与课程块点击不受影响
+                var totalDrag = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { totalDrag = 0f },
+                    onDragEnd = {
+                        if (abs(totalDrag) > 60f) {
+                            onSwipeWeek(if (totalDrag < 0) 1 else -1)
+                        }
+                    },
+                    onHorizontalDrag = { _, amount -> totalDrag += amount }
+                )
+            }
+    ) {
+        if (backdrop != null) {
+            Image(
+                bitmap = backdrop.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+            // 蒙层：浅色盖白、深色盖黑；低蒙层时额外垫一层基底色，
+            // 保证滑到最淡时课程文字依然可读
+            val baseMask = if (bgConfig.mask < 0.4f) 0.22f else 0f
+            val maskColor = if (dark) Color.Black else Color.White
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(maskColor.copy(alpha = bgConfig.mask))
+            )
+            if (baseMask > 0f) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(maskColor.copy(alpha = baseMask))
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+        ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .width(metrics.timeColumnWidth)
+                                .height(metrics.dayHeaderHeight),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "节",
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        WEEKDAY_LABELS.forEachIndexed { index, label ->
+                            val isToday = index + 1 == todayIndex
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(metrics.dayHeaderHeight),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    label,
+                                    fontSize = 10.5.sp,
+                                    color = if (isToday) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                                Text(
+                                    formatDayNumber(dayDates[index]),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isToday) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.width(metrics.timeColumnWidth)) {
+                            for (node in 1..maxNode) {
+                                val slot = slotByNode[node]
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(metrics.rowHeight),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        "$node",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (slot != null && metrics.showTimeRange) {
+                                        Text(
+                                            slot.startTime,
+                                            fontSize = 8.5.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            slot.endTime,
+                                            fontSize = 8.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        for (day in 1..7) {
+                            DayColumn(
+                                day = day,
+                                week = week,
+                                courses = courses,
+                                maxNode = maxNode,
+                                isToday = day == todayIndex,
+                                dark = dark,
+                                metrics = metrics,
+                                onCourseClick = onCourseClick,
+                                onEmptyClick = onEmptyClick,
+                                onLongPressGrid = onLongPressGrid,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+
+                // 当前时间线：随网格一起滚动，只在本周显示
+                if (nowOffset != null) {
+                    Box(
+                        modifier = Modifier
+                            .offset(y = nowOffset)
+                            .padding(start = metrics.timeColumnWidth)
+                            .fillMaxWidth()
+                            .height(1.5.dp)
+                            .background(MaterialTheme.colorScheme.error)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(88.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DayColumn(
+    day: Int,
+    week: Int,
+    courses: List<CourseEntity>,
+    maxNode: Int,
+    isToday: Boolean,
+    dark: Boolean,
+    metrics: GridMetrics,
+    onCourseClick: (CourseEntity) -> Unit,
+    onEmptyClick: (day: Int, node: Int) -> Unit,
+    onLongPressGrid: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val groups = remember(courses, day, week, maxNode) {
+        courses
+            .filter { it.dayOfWeek == day && it.activeIn(week) }
+            .sortedBy { it.startNode }
+            .groupByOverlap(maxNode)
+    }
+
+    Column(modifier = modifier) {
+        var node = 1
+        for (group in groups) {
+            val groupStart = group.first().startNode
+            while (node < groupStart) {
+                EmptyCell(
+                    height = metrics.rowHeight,
+                    isToday = isToday,
+                    onClick = { onEmptyClick(day, node) },
+                    onLongClick = onLongPressGrid
+                )
+                node++
+            }
+
+            val groupEnd = group.maxOf { it.endNode.coerceAtMost(maxNode) }
+            val span = groupEnd - groupStart + 1
+            val blockHeight = metrics.rowHeight * span
+
+            if (group.size == 1) {
+                CourseBlock(
+                    course = group.first(),
+                    height = blockHeight,
+                    dark = dark,
+                    metrics = metrics,
+                    onClick = { onCourseClick(group.first()) },
+                    onLongClick = onLongPressGrid
+                )
+            } else {
+                SplitCourseBlock(
+                    group = group,
+                    height = blockHeight,
+                    dark = dark,
+                    metrics = metrics,
+                    onCourseClick = onCourseClick,
+                    onLongClick = onLongPressGrid
+                )
+            }
+
+            node = groupStart + span
+        }
+        while (node <= maxNode) {
+            EmptyCell(
+                height = metrics.rowHeight,
+                isToday = isToday,
+                onClick = { onEmptyClick(day, node) },
+                onLongClick = onLongPressGrid
+            )
+            node++
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CourseBlock(
+    course: CourseEntity,
+    height: Dp,
+    dark: Boolean,
+    metrics: GridMetrics,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val colors = remember(course.colorArgb, dark) { courseColors(course.colorArgb, dark) }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = tween(120),
+        label = "coursePress"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height)
+            .padding(1.5.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(9.dp))
+            .background(colors.container)
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(colors.accent)
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 5.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+        ) {
+            Text(
+                course.name,
+                fontSize = metrics.courseNameSize,
+                lineHeight = metrics.courseNameLineHeight,
+                fontWeight = FontWeight.Medium,
+                color = colors.content,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (metrics.showRoom && course.room.isNotBlank()) {
+                Text(
+                    course.room,
+                    fontSize = metrics.courseRoomSize,
+                    lineHeight = metrics.courseRoomLineHeight,
+                    color = colors.content.copy(alpha = 0.72f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 1.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 同一时段有 N 门课时，等宽并排。
+ *
+ * 块高取整组的跨度，组内各课按数量均分宽度 —— 这是刻意的简化：
+ * 严格按各自的起止节次定位会出现错位，窄格子里反而更难看清。
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SplitCourseBlock(
+    group: List<CourseEntity>,
+    height: Dp,
+    dark: Boolean,
+    metrics: GridMetrics,
+    onCourseClick: (CourseEntity) -> Unit,
+    onLongClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height)
+            .padding(1.5.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            for (course in group) {
+                val colors = remember(course.colorArgb, dark) {
+                    courseColors(course.colorArgb, dark)
+                }
+                val interaction = remember { MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+                val scale by animateFloatAsState(
+                    targetValue = if (pressed) 0.92f else 1f,
+                    animationSpec = tween(120),
+                    label = "splitPress"
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(colors.container)
+                        .combinedClickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = { onCourseClick(course) },
+                            onLongClick = onLongClick
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(colors.accent)
+                    )
+                    Text(
+                        course.name,
+                        fontSize = metrics.courseNameSize,
+                        lineHeight = metrics.courseNameLineHeight,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.content,
+                        maxLines = 6,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 1.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .clip(RoundedCornerShape(6.dp))
+                .background(MaterialTheme.colorScheme.onSurface)
+                .padding(horizontal = 4.dp, vertical = 1.dp)
+        ) {
+            Text(
+                "${group.size}",
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.surface
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun EmptyCell(
+    height: Dp,
+    isToday: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height)
+            .background(
+                if (isToday) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.045f)
+                } else {
+                    Color.Transparent
+                }
+            )
+            .border(
+                width = 0.4.dp,
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+            )
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+    )
+}
+
+/**
+ * 加载背景图。采样到最长边 1440px，异步解码，URI 失效时静默回退纯色网格。
+ */
+@Composable
+private fun rememberBackdropBitmap(uriString: String?): Bitmap? {
+    val context = LocalContext.current
+    var bitmap by remember(uriString) { mutableStateOf<Bitmap?>(null) }
+
+    LaunchedEffect(uriString) {
+        if (uriString.isNullOrBlank()) {
+            bitmap = null
+            return@LaunchedEffect
+        }
+        bitmap = withContext(Dispatchers.IO) {
+            runCatching {
+                decodeSampled(context, Uri.parse(uriString))
+            }.getOrNull()
+        }
+    }
+    return bitmap
+}
+
+private fun decodeSampled(context: Context, uri: Uri, maxDim: Int = 1440): Bitmap? {
+    val resolver = context.contentResolver
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDim) sample *= 2
+
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+}

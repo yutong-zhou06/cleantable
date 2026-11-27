@@ -286,6 +286,28 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         emit("已删除「${course.name}」")
     }
 
+    /**
+     * 删除单门课，并给一次撤销机会。
+     *
+     * 撤销时用 id=0 重新插入，让 Room 重新分配主键；课程内容、颜色、
+     * 所属课表全部原样保留，所以撤销后看起来和删除前一致。
+     */
+    fun deleteWithUndo(course: CourseEntity) = viewModelScope.launch {
+        repository.delete(course)
+        refreshWidgets()
+        emit(
+            text = "已删除「${course.name}」",
+            actionLabel = "撤销",
+            onAction = {
+                viewModelScope.launch {
+                    repository.upsert(course.copy(id = 0L))
+                    refreshWidgets()
+                    emit("已恢复「${course.name}」")
+                }
+            }
+        )
+    }
+
     // ------------------------------------------------------------------
     // 已添加课程：批量管理
     // ------------------------------------------------------------------

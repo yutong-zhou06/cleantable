@@ -6,9 +6,13 @@
 --
 -- 用法（MuMu 模拟器 ADB 端口为 7555）：
 --   adb connect 127.0.0.1:7555
+--   adb shell am force-stop com.zhike.schedule
+--   等待 2 秒，并确认 `adb shell pidof com.zhike.schedule` 为空（否则会与 Room 的 WAL 并发写，数据可能串行）
 --   adb push tools/seed_test_schedule.sql /sdcard/seed.sql
 --   adb shell "cat /sdcard/seed.sql | run-as com.zhike.schedule sqlite3 databases/zhike.db"
 --   adb shell rm /sdcard/seed.sql
+
+PRAGMA wal_checkpoint(TRUNCATE);
 
 BEGIN;
 
