@@ -57,7 +57,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhike.schedule.data.BgConfig
 import com.zhike.schedule.data.CourseEntity
+import com.zhike.schedule.data.CourseStyle
 import com.zhike.schedule.data.TimeSlotEntity
+import com.zhike.schedule.data.WEEK_TYPE_EVEN
+import com.zhike.schedule.data.WEEK_TYPE_ODD
 import com.zhike.schedule.data.formatDayNumber
 import com.zhike.schedule.ui.theme.courseColors
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +85,7 @@ fun WeekGrid(
     dayDates: List<Long>,
     todayIndex: Int,
     dark: Boolean,
+    courseStyle: CourseStyle,
     bgConfig: BgConfig,
     showNonCurrent: Boolean,
     onCourseClick: (CourseEntity) -> Unit,
@@ -228,6 +232,7 @@ fun WeekGrid(
                                 maxNode = maxNode,
                                 isToday = day == todayIndex,
                                 dark = dark,
+                                courseStyle = courseStyle,
                                 metrics = metrics,
                                 showNonCurrent = showNonCurrent,
                                 onCourseClick = onCourseClick,
@@ -254,6 +259,7 @@ private fun DayColumn(
     maxNode: Int,
     isToday: Boolean,
     dark: Boolean,
+    courseStyle: CourseStyle,
     metrics: GridMetrics,
     showNonCurrent: Boolean,
     onCourseClick: (CourseEntity) -> Unit,
@@ -292,6 +298,7 @@ private fun DayColumn(
                     course = group.first(),
                     height = blockHeight,
                     dark = dark,
+                    courseStyle = courseStyle,
                     metrics = metrics,
                     ghost = !group.first().activeIn(week),
                     onClick = { onCourseClick(group.first()) },
@@ -302,6 +309,7 @@ private fun DayColumn(
                     group = group,
                     height = blockHeight,
                     dark = dark,
+                    courseStyle = courseStyle,
                     metrics = metrics,
                     week = week,
                     onCourseClick = onCourseClick,
@@ -330,12 +338,15 @@ private fun CourseBlock(
     course: CourseEntity,
     height: Dp,
     dark: Boolean,
+    courseStyle: CourseStyle,
     metrics: GridMetrics,
     ghost: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val colors = remember(course.colorArgb, dark) { courseColors(course.colorArgb, dark) }
+    val colors = remember(course.colorArgb, dark, courseStyle) {
+        courseColors(course.colorArgb, dark, courseStyle)
+    }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -377,18 +388,50 @@ private fun CourseBlock(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 5.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                .fillMaxHeight()
+                .padding(start = 5.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
                 course.name,
                 fontSize = metrics.courseNameSize,
                 lineHeight = metrics.courseNameLineHeight,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 color = colors.content,
-                maxLines = 4,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (metrics.showRoom && course.room.isNotBlank()) {
+            if (height.value >= metrics.rowHeight.value * 1.6f) {
+                if (course.room.isNotBlank()) {
+                    Text(
+                        course.room,
+                        fontSize = metrics.courseRoomSize,
+                        lineHeight = metrics.courseRoomLineHeight,
+                        color = colors.content.copy(alpha = 0.80f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                if (course.teacher.isNotBlank()) {
+                    Text(
+                        course.teacher,
+                        fontSize = metrics.courseRoomSize,
+                        lineHeight = metrics.courseRoomLineHeight,
+                        color = colors.content.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    compactWeekLabel(course),
+                    fontSize = metrics.courseRoomSize,
+                    lineHeight = metrics.courseRoomLineHeight,
+                    color = colors.content.copy(alpha = 0.60f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else if (course.room.isNotBlank()) {
                 Text(
                     course.room,
                     fontSize = metrics.courseRoomSize,
@@ -415,6 +458,7 @@ private fun SplitCourseBlock(
     group: List<CourseEntity>,
     height: Dp,
     dark: Boolean,
+    courseStyle: CourseStyle,
     metrics: GridMetrics,
     week: Int,
     onCourseClick: (CourseEntity) -> Unit,
@@ -431,8 +475,8 @@ private fun SplitCourseBlock(
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             for (course in group) {
-                val colors = remember(course.colorArgb, dark) {
-                    courseColors(course.colorArgb, dark)
+                val colors = remember(course.colorArgb, dark, courseStyle) {
+                    courseColors(course.colorArgb, dark, courseStyle)
                 }
                 val ghost = !course.activeIn(week)
                 val interaction = remember { MutableInteractionSource() }
@@ -546,6 +590,19 @@ private fun describeCourse(course: CourseEntity, ghost: Boolean): String = build
     if (course.room.isNotBlank()) append("，教室 ${course.room}")
     if (course.teacher.isNotBlank()) append("，教师 ${course.teacher}")
     if (ghost) append("，非本周")
+}
+
+/** 网格里横向空间有限，把「1-16 周 单」压成「1-16单」。 */
+private fun compactWeekLabel(course: CourseEntity): String {
+    val base = course.weekLabel()
+        .removeSuffix(" 单")
+        .removeSuffix(" 双")
+        .removeSuffix(" 周")
+    return when (course.weekType) {
+        WEEK_TYPE_ODD -> "${base}单"
+        WEEK_TYPE_EVEN -> "${base}双"
+        else -> base
+    }
 }
 
 /**

@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.zhike.schedule.data.CourseEntity
+import com.zhike.schedule.data.CourseStyle
 import com.zhike.schedule.data.TimeSlotEntity
 import com.zhike.schedule.ui.theme.ZhikeRadius
 import com.zhike.schedule.ui.theme.ZhikeSpace
@@ -47,12 +48,13 @@ fun CourseDetailSheet(
     course: CourseEntity,
     slots: Map<Int, TimeSlotEntity>,
     dark: Boolean,
+    courseStyle: CourseStyle,
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val colors = courseColors(course.colorArgb, dark)
+    val colors = courseColors(course.colorArgb, dark, courseStyle)
     val start = slots[course.startNode]?.startTime
     val end = slots[course.endNode]?.endTime
     val timeText = if (!start.isNullOrBlank() && !end.isNullOrBlank()) {

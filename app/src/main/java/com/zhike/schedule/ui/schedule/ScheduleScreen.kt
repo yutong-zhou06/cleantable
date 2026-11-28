@@ -89,6 +89,10 @@ fun ScheduleScreen(
     var onlyCurrentWeek by remember { mutableStateOf(UiPrefs.onlyCurrentWeek(context)) }
     var weekStripVisible by remember { mutableStateOf(false) }
 
+    val courseStyle = remember { UiPrefs.courseStyle(context) }
+    val density = remember { UiPrefs.scheduleDensity(context) }
+    val metrics = remember(courseStyle, density) { gridMetrics(courseStyle, density) }
+
     var editorVisible by remember { mutableStateOf(false) }
     var editingCourse by remember { mutableStateOf<CourseEntity?>(null) }
     var presetDay by remember { mutableStateOf<Int?>(null) }
@@ -265,6 +269,7 @@ fun ScheduleScreen(
                         dayDates = dayDates,
                         todayIndex = if (isCurrentWeek) todayIndex else -1,
                         dark = dark,
+                        courseStyle = courseStyle,
                         bgConfig = bgConfig,
                         showNonCurrent = !onlyCurrentWeek,
                         onCourseClick = { detailCourse = it },
@@ -278,7 +283,8 @@ fun ScheduleScreen(
                         onSwipeWeek = { direction ->
                             if (direction > 0) viewModel.nextWeek() else viewModel.previousWeek()
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        metrics = metrics
                     )
                 }
             }
@@ -290,6 +296,7 @@ fun ScheduleScreen(
             course = course,
             slots = slotByNode,
             dark = dark,
+            courseStyle = courseStyle,
             onDismiss = { detailCourse = null },
             onEdit = {
                 detailCourse = null

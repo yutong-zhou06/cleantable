@@ -5,21 +5,23 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhike.schedule.data.CourseEntity
+import com.zhike.schedule.data.CourseStyle
+import com.zhike.schedule.data.ScheduleDensity
 
 /**
  * 课表网格的尺寸参数。
  *
- * 放在纯 Kotlin 文件里而不是直接写在 Composable 中，一是为了让「紧凑 / 标准 / 舒适」
- * 三档密度能整体切换，二是方便后续单测和截图回归时复用同一组数字。
+ * 放在纯 Kotlin 文件里而不是直接写在 Composable 中，一是为了让课程样式和密度
+ * 能整体切换，二是方便后续单测和截图回归时复用同一组数字。
  */
 data class GridMetrics(
-    val rowHeight: Dp = 56.dp,
-    val timeColumnWidth: Dp = 46.dp,
+    val rowHeight: Dp = 50.dp,
+    val timeColumnWidth: Dp = 40.dp,
     val dayHeaderHeight: Dp = 46.dp,
-    val courseNameSize: TextUnit = 10.sp,
-    val courseNameLineHeight: TextUnit = 12.sp,
-    val courseRoomSize: TextUnit = 8.5.sp,
-    val courseRoomLineHeight: TextUnit = 10.sp,
+    val courseNameSize: TextUnit = 12.sp,
+    val courseNameLineHeight: TextUnit = 14.sp,
+    val courseRoomSize: TextUnit = 9.5.sp,
+    val courseRoomLineHeight: TextUnit = 11.5.sp,
     val showRoom: Boolean = true,
     val showTimeRange: Boolean = true
 ) {
@@ -28,29 +30,52 @@ data class GridMetrics(
     }
 }
 
-enum class CourseDensity(val label: String) {
-    COMPACT("紧凑"),
-    STANDARD("标准"),
-    COMFORTABLE("舒适")
-}
+/**
+ * 根据课程样式与密度生成网格参数。
+ *
+ * 实色版行高 50dp、时间列 40dp，给课程更多横向空间；
+ * 柔和版行高 48dp、时间列 42dp。密度在此基础上整体缩放。
+ */
+fun gridMetrics(style: CourseStyle, density: ScheduleDensity): GridMetrics {
+    val base = when (style) {
+        CourseStyle.SOLID -> GridMetrics(
+            rowHeight = 50.dp,
+            timeColumnWidth = 40.dp,
+            courseNameSize = 12.sp,
+            courseNameLineHeight = 14.sp,
+            courseRoomSize = 9.5.sp,
+            courseRoomLineHeight = 11.5.sp
+        )
 
-fun GridMetrics.withDensity(density: CourseDensity): GridMetrics = when (density) {
-    CourseDensity.COMPACT -> copy(
-        rowHeight = 48.dp,
-        courseNameSize = 9.sp,
-        courseNameLineHeight = 11.sp,
-        courseRoomSize = 8.sp,
-        courseRoomLineHeight = 9.sp
-    )
+        CourseStyle.SOFT -> GridMetrics(
+            rowHeight = 48.dp,
+            timeColumnWidth = 42.dp,
+            courseNameSize = 11.5.sp,
+            courseNameLineHeight = 13.5.sp,
+            courseRoomSize = 9.5.sp,
+            courseRoomLineHeight = 11.5.sp
+        )
+    }
 
-    CourseDensity.STANDARD -> this
-    CourseDensity.COMFORTABLE -> copy(
-        rowHeight = 64.dp,
-        courseNameSize = 11.sp,
-        courseNameLineHeight = 13.sp,
-        courseRoomSize = 9.sp,
-        courseRoomLineHeight = 11.sp
-    )
+    return when (density) {
+        ScheduleDensity.COMPACT -> base.copy(
+            rowHeight = (base.rowHeight - 8.dp).coerceAtLeast(40.dp),
+            courseNameSize = if (style == CourseStyle.SOLID) 11.5.sp else 11.sp,
+            courseNameLineHeight = if (style == CourseStyle.SOLID) 13.5.sp else 13.sp,
+            courseRoomSize = 9.sp,
+            courseRoomLineHeight = 11.sp
+        )
+
+        ScheduleDensity.STANDARD -> base
+
+        ScheduleDensity.COMFORTABLE -> base.copy(
+            rowHeight = base.rowHeight + 8.dp,
+            courseNameSize = if (style == CourseStyle.SOLID) 12.5.sp else 12.sp,
+            courseNameLineHeight = if (style == CourseStyle.SOLID) 14.5.sp else 14.sp,
+            courseRoomSize = 10.sp,
+            courseRoomLineHeight = 12.sp
+        )
+    }
 }
 
 /**

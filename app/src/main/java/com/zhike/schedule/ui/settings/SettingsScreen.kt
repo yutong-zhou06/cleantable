@@ -61,6 +61,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhike.schedule.data.BgConfig
+import com.zhike.schedule.data.CourseStyle
+import com.zhike.schedule.data.ScheduleDensity
+import com.zhike.schedule.data.UiPrefs
+import com.zhike.schedule.ui.common.SegmentedControl
 import com.zhike.schedule.ui.common.displayNameSafely
 import com.zhike.schedule.ui.common.readBytesFromSafely
 import com.zhike.schedule.ui.common.writeTextToSafely
@@ -102,6 +106,8 @@ fun SettingsScreen(
     var widgetReport by remember { mutableStateOf<List<WidgetRefreshResult>?>(null) }
     // ThemeController.mode 是 Compose 状态：读它 → 保存后本页与全局同时重组
     val themeMode by ThemeController.mode
+    var courseStyle by remember { mutableStateOf(UiPrefs.courseStyle(context)) }
+    var scheduleDensity by remember { mutableStateOf(UiPrefs.scheduleDensity(context)) }
     val maxNode = maxOf(timeSlots.size, courses.maxOfOrNull { it.endNode } ?: 0, 1)
 
     val importLauncher = rememberLauncherForActivityResult(
@@ -243,6 +249,50 @@ fun SettingsScreen(
                     if (bgConfig.hasImage) "蒙层 ${(bgConfig.mask * 100).toInt()}%" else "未设置"
                 ) {
                     bgDialogVisible = true
+                }
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Text(
+                        "课程样式",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        "实色更满；紧凑半透明更轻",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SegmentedControl(
+                        options = listOf("实色填充", "紧凑半透明"),
+                        selectedIndex = if (courseStyle == CourseStyle.SOLID) 0 else 1,
+                        onSelect = { index ->
+                            val next = if (index == 0) CourseStyle.SOLID else CourseStyle.SOFT
+                            courseStyle = next
+                            UiPrefs.saveCourseStyle(context, next)
+                        }
+                    )
+                }
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Text(
+                        "课表密度",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        "只影响网格行高与字号，不改课程数据",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SegmentedControl(
+                        options = ScheduleDensity.entries.map { it.label },
+                        selectedIndex = scheduleDensity.ordinal,
+                        onSelect = { index ->
+                            val next = ScheduleDensity.entries[index]
+                            scheduleDensity = next
+                            UiPrefs.saveScheduleDensity(context, next)
+                        }
+                    )
                 }
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                     Text(

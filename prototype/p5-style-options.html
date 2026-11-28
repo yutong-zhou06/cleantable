@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P5.5 课表样式 · 三版对比</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 22px 48px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #0E1015;
+    color: #E9ECF2;
+    --bg: #0E1015;
+    --surface: #171A21;
+    --text: #E9ECF2;
+    --muted: #98A1B0;
+    --line: rgba(255, 255, 255, .07);
+    --primary: #6B8AFF;
+    --primary-soft: #23335F;
+    --on-primary: #0B1430;
+  }
+  body.light {
+    background: #F5F6F9;
+    color: #171A21;
+    --bg: #F5F6F9;
+    --surface: #FFFFFF;
+    --text: #171A21;
+    --muted: #5C6472;
+    --line: rgba(23, 26, 33, .08);
+    --primary: #4C6FFF;
+    --primary-soft: #E4EAFF;
+    --on-primary: #FFFFFF;
+  }
+  header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    max-width: 1180px;
+    margin: 0 auto 26px;
+  }
+  h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: .2px; }
+  header p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
+  button {
+    flex: none;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 9px 16px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .variants {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 26px;
+    justify-content: center;
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+  .variant { width: 300px; }
+  .vhead { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .tag {
+    width: 22px; height: 22px; border-radius: 7px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--primary); color: var(--on-primary);
+    font-size: 12px; font-weight: 700;
+  }
+  .vhead h2 { margin: 0; font-size: 16px; }
+  .desc { margin: 0 0 10px; font-size: 12px; color: var(--muted); line-height: 1.55; min-height: 36px; }
+
+  .phone {
+    width: 300px;
+    height: 604px;
+    border-radius: 28px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, .28);
+    padding: 9px 8px 8px;
+    overflow: hidden;
+    position: relative;
+  }
+  .status {
+    display: flex; justify-content: space-between;
+    font-size: 8px; color: var(--muted);
+    padding: 1px 7px 5px;
+  }
+  .head { padding: 0 7px; }
+  .term { font-size: 8px; color: var(--muted); }
+  .weekrow { display: flex; align-items: center; margin-top: 3px; }
+  .weekrow b { font-size: 21px; letter-spacing: .2px; }
+  .chev { font-size: 10px; color: var(--muted); margin: 4px 0 0 4px; }
+  .nav { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .nav i {
+    font-style: normal; font-size: 9px; padding: 4px 8px;
+    border-radius: 999px; background: var(--surface); color: var(--muted);
+  }
+  .range { font-size: 8px; color: var(--muted); margin-top: 2px; }
+  .filter { display: flex; justify-content: flex-end; margin: 5px 0 4px; }
+  .chip {
+    font-size: 8px; padding: 4px 8px; border-radius: 999px;
+    background: var(--primary); color: var(--on-primary); font-weight: 600;
+  }
+  .dayhead {
+    display: grid;
+    grid-template-columns: var(--timew) repeat(5, 1fr);
+    gap: 2px;
+    padding: 0 1px;
+    margin-bottom: 2px;
+    font-size: 7px;
+    color: var(--muted);
+    text-align: center;
+  }
+  .dayhead .time-h { text-align: left; padding-left: 3px; }
+  .dayhead .today { color: var(--primary); font-weight: 700; }
+  .grid { display: flex; gap: 2px; padding: 0 1px; }
+  .times { width: var(--timew); flex: none; }
+  .t {
+    height: var(--row);
+    font-size: 6.5px;
+    color: var(--muted);
+    padding: 2px 2px 0 0;
+    text-align: right;
+  }
+  .t b { display: block; font-size: 7.5px; color: var(--text); font-weight: 600; }
+  .days { display: flex; flex: 1; gap: 2px; }
+  .day {
+    position: relative;
+    flex: 1;
+    height: calc(var(--row) * 8);
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(var(--row) - 1px),
+      var(--line) calc(var(--row) - 1px),
+      var(--line) var(--row)
+    );
+  }
+  .course {
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    top: calc(var(--row) * (var(--start) - 1) + 1px);
+    height: calc(var(--row) * var(--step) - 3px);
+    border-radius: var(--radius);
+    background: hsl(var(--h) var(--cs) var(--cl) / var(--ca));
+    color: hsl(var(--h) var(--ts) var(--tl));
+    border-left: 3px solid hsl(var(--h) var(--as) var(--al));
+    padding: 3px;
+    overflow: hidden;
+  }
+  .course b {
+    display: block;
+    font-size: var(--name);
+    line-height: 1.16;
+    font-weight: 600;
+  }
+  .course i {
+    display: block;
+    font-style: normal;
+    font-size: var(--room);
+    opacity: .78;
+    margin-top: 1px;
+  }
+  .split {
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    top: calc(var(--row) * (var(--start) - 1) + 1px);
+    height: calc(var(--row) * var(--step) - 3px);
+    display: flex;
+    gap: 2px;
+  }
+  .split .course {
+    position: relative;
+    left: auto; right: auto; top: 0;
+    height: 100%;
+    flex: 1;
+    padding: 3px 2px;
+  }
+  .split .course b { font-size: calc(var(--name) - .5px); }
+  .bottom {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: 34px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-around;
+    font-size: 7px; color: var(--muted);
+  }
+  .bottom .active { color: var(--primary); font-weight: 600; }
+
+  .specs {
+    display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px;
+  }
+  .specs span {
+    font-size: 10px; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 3px 7px; background: var(--surface);
+  }
+  .swatches { display: flex; gap: 5px; margin-top: 8px; }
+  .sw { width: 16px; height: 16px; border-radius: 5px; }
+  .note {
+    max-width: 900px; margin: 26px auto 0;
+    font-size: 12px; color: var(--muted); line-height: 1.7;
+  }
+
+  /* A：精修现状 —— 保留色相，提高块对比度，行高 58dp */
+  .variant[data-v="a"] {
+    --row: 46px; --timew: 38px; --radius: 8px; --name: 10.5px; --room: 8.5px;
+    --cs: 62%; --cl: 55%; --ca: .22; --ts: 70%; --tl: 86%; --as: 60%; --al: 66%;
+  }
+  body.light .variant[data-v="a"] {
+    --cs: 68%; --cl: 53%; --ca: .14; --ts: 52%; --tl: 26%; --as: 66%; --al: 52%;
+  }
+
+  /* B：莫兰迪 —— 低饱和、留白更大，行高 64dp */
+  .variant[data-v="b"] {
+    --row: 50px; --timew: 41px; --radius: 11px; --name: 11.5px; --room: 9.5px;
+    --cs: 34%; --cl: 55%; --ca: .30; --ts: 32%; --tl: 86%; --as: 38%; --al: 58%;
+  }
+  body.light .variant[data-v="b"] {
+    --cs: 38%; --cl: 60%; --ca: .17; --ts: 36%; --tl: 30%; --as: 40%; --al: 50%;
+  }
+
+  /* C：高对比 —— 更强色块与色条，行高 66dp，时间列收窄 */
+  .variant[data-v="c"] {
+    --row: 52px; --timew: 37px; --radius: 7px; --name: 11.5px; --room: 9.5px;
+    --cs: 75%; --cl: 50%; --ca: .36; --ts: 85%; --tl: 93%; --as: 80%; --al: 65%;
+  }
+  body.light .variant[data-v="c"] {
+    --cs: 80%; --cl: 55%; --ca: .16; --ts: 70%; --tl: 24%; --as: 75%; --al: 48%;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>P5.5 课表样式 · 三版对比</h1>
+    <p>同一份测试课表，比较课程底色、字体层级与格子尺寸。右上角可切换浅色 / 深色。</p>
+  </div>
+  <button id="theme">切换浅色</button>
+</header>
+
+<main class="variants">
+  <!-- ================= A ================= -->
+  <section class="variant" data-v="a">
+    <div class="vhead"><span class="tag">A</span><h2>精修现状</h2></div>
+    <p class="desc">保留现有蓝紫色相，只提高课程块对比度、字号和行高，改动最小。</p>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>● ● ▮</span></div>
+      <div class="head">
+        <div class="term">2026-2027 学年 · 秋季学期</div>
+        <div class="weekrow"><b>第 9 周</b><span class="chev">▾</span><span class="nav">‹ <i>今天</i> ›</span></div>
+        <div class="range">11月23日 - 29日</div>
+        <div class="filter"><span class="chip">只看本周</span></div>
+      </div>
+      <div class="dayhead"><span class="time-h">节</span><span>一</span><span>二</span><span>三</span><span>四</span><span class="today">五</span></div>
+      <div class="grid">
+        <div class="times">
+          <div class="t"><b>1</b>08:00</div><div class="t"><b>2</b>08:55</div>
+          <div class="t"><b>3</b>10:00</div><div class="t"><b>4</b>10:55</div>
+          <div class="t"><b>5</b>14:00</div><div class="t"><b>6</b>14:55</div>
+          <div class="t"><b>7</b>16:00</div><div class="t"><b>8</b>16:55</div>
+        </div>
+        <div class="days">
+          <div class="day">
+            <div class="course" style="--h:222; --start:1; --step:2"><b>高等数学</b><i>A101</i></div>
+            <div class="course" style="--h:353; --start:5; --step:2"><b>大学英语</b><i>B203</i></div>
+          </div>
+          <div class="day">
+            <div class="course" style="--h:156; --start:3; --step:2"><b>数据结构</b><i>C305</i></div>
+            <div class="course" style="--h:270; --start:7; --step:2"><b>体育</b><i>操场</i></div>
+          </div>
+          <div class="day">
+            <div class="course" style="--h:222; --start:1; --step:2"><b>高等数学</b><i>A101</i></div>
+            <div class="course" style="--h:186; --start:5; --step:2"><b>线性代数</b><i>A102</i></div>
+          </div>
+          <div class="day">
+            <div class="course" style="--h:20; --start:1; --step:2"><b>操作系统</b><i>D401</i></div>
+            <div class="course" style="--h:353; --start:3; --step:2"><b>大学英语</b><i>B203</i></div>
+            <div class="course" style="--h:150; --start:7; --step:2"><b>大学物理</b><i>E201</i></div>
+          </div>
+          <div class="day">
+            <div class="split" style="--start:1; --step:3">
+              <div class="course" style="--h:156"><b>数据结构</b></div>
+              <div class="course" style="--h:28"><b>程序设计</b></div>
+            </div>
+            <div class="course" style="--h:42; --start:5; --step:2"><b>毛概</b><i>F102</i></div>
+          </div>
+        </div>
+      </div>
+      <div class="bottom"><span class="active">课表</span><span>课程</span><span>设置</span></div>
+    </div>
+    <div class="specs"><span>课程名 10.5sp</span><span>教室 9sp</span><span>行高 58dp</span><span>时间列 48dp</span></div>
+    <div class="swatches">
+      <span class="sw" style="background:hsl(222 62% 55%)"></span>
+      <span class="sw" style="background:hsl(156 62% 55%)"></span>
+      <span class="sw" style="background:hsl(28 62% 55%)"></span>
+      <span class="sw" style="background:hsl(353 62% 55%)"></span>
+      <span class="sw" style="background:hsl(186 62% 55%)"></span>
+      <span class="sw" style="background:hsl(42 62% 55%)"></span>
+    </div>
+  </section>
+
+  <!-- ================= B ================= -->
+  <section class="variant" data-v="b">
+    <div class="vhead"><span class="tag">B</span><h2>莫兰迪低饱和</h2></div>
+    <p class="desc">降低课程块饱和度，加大行高和圆角，整体更松弛、更适合长时间看。</p>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>● ● ▮</span></div>
+      <div class="head">
+        <div class="term">2026-2027 学年 · 秋季学期</div>
+        <div class="weekrow"><b>第 9 周</b><span class="chev">▾</span><span class="nav">‹ <i>今天</i> ›</span></div>
+        <div class="range">11月23日 - 29日</div>
+        <div class="filter"><span class="chip">只看本周</span></div>
+      </div>
+      <div class="dayhead"><span class="time-h">节</span><span>一</span><span>二</span><span>三</span><span>四</span><span class="today">五</span></div>
+      <div class="grid">
+        <div class="times">
+          <div class="t"><b>1</b>08:00</div><div class="t"><b>2</b>08:55</div>
+          <div class="t"><b>3</b>10:00</div><div class="t"><b>4</b>10:55</div>
+          <div class="t"><b>5</b>14:00</div><div class="t"><b>6</b>14:55</div>
+          <div class="t"><b>7</b>16:00</div><div class="t"><b>8</b>16:55</div>
+        </div>
+        <div class="days">
+          <div class="day">
+            <div class="course" style="--h:222; --start:1; --step:2"><b>高等数学</b><i>A101</i></div>
+            <div class="course" style="--h:353; --start:5; --step:2"><b>大学英语</b><i>B203</i></div>
+          </div>
+          <div class="day">
+            <div class="course" style="--h:156; --start:3; --step:2"><b>数据结构</b><i>C305</i></div>
+            <div class="course" style="--h:270; --start:7; --step:2"><b>体育</b><i>操场</i></div>
+          </div>
+          <div class="day">
+            <div class="course" style="--h:222; --start:1; --step:2"><b>高等数学</b><i>A101</i></div>
+            <div class="course" style="--h:186; --start:5; --step:2"><b>线性代数</b><i>A102</i></div>
+          </div>
+          <div class="day">
+            <div class="course" style="--h:20; --start:1; --step:2"><b>操作系统</b><i>D401</i></div>
+            <div class="course" style="--h:353; --start:3; --step:2"><b>大学英语</b><i>B203</i></div>
+            <div class="course" style="--h:150; --start:7; --step:2"><b>大学物理</b><i>E201</i></div>
+          </div>
+          <div class="day">
+            <div class="split" style="--start:1; --step:3">
+              <div class="course" style="--h:156"><b>数据结构</b></div>
+              <div class="course" style="--h:28"><b>程序设计</b></div>
+            </div>
+            <div class="course" style="--h:42; --start:5; --step:2"><b>毛概</b><i>F102</i></div>
+          </div>
+        </div>
+      </div>
+      <div class="bottom"><span class="active">课表</span><span>课程</span><span>设置</span></div>
+    </div>
+    <div class="specs"><span>课程名 11.5sp</span><span>教室 9.5sp</span><span>行高 64dp</span><span>时间列 50dp</span></div>
+    <div class="swatches">
+      <span class="sw" style="background:hsl(222 34% 55%)"></span>
+      <span class="sw" style="background:hsl(156 34% 55%)"></span>
+      <span class="sw" style="background:hsl(28 34% 55%)"></span>
+      <span class="sw" style="background:hsl(353 34% 55%)"></span>
+      <span class="sw" style="background:hsl(186 34% 55%)"></span>
+      <span class="sw" style="background:hsl(42 34% 55%)"></span>
+    </div>
+  </section>
+
+  <!-- ================= C ================= -->
+  <section class="variant" data-v="c">
+    <div class="vhead"><span class="tag">C</span><h2>高对比标签</h2></div>
+    <p class="desc">更醒目的色块和色条，时间列收窄给课程让位，接近市面课表的强识别风格。</p>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>● ● ▮</span></div>
+      <div class="head">
+        <div class="term">2026-2027 学年 · 秋季学期</div>
+        <div class="weekrow"><b>第 9 周</b><span class="chev">▾</span><span class="nav">‹ <i>今天</i> ›</span></div>
+        <div class="range">11月23日 - 29日</div>
+        <div class="filter"><span class="chip">只看本周</span></div>
+      </div>
+      <div class="dayhead"><span class="time-h">节</span><span>一</span><span>二</span><span>三</span><span>四</span><span class="today">五</span></div>
+      <div class="grid">
+        <div class="times">
+          <div class="t"><b>1</b>08:00</div><div class="t"><b>2</b>08:55</div>
+          <div class="t"><b>3</b>10:00</div><div class="t"><b>4</b>10:55</div>
+          <div class="t"><b>5</b>14:00</div><div class="t"><b>6</b>14:55</div>
+          <div class="t"><b>7</b>16:00</div><div class="t"><b>8</b>16:55</div>
+        </div>
+        <div class="days">
+          <div class="day">
+            <div class="course" style="--h:222; --start:1; --step:2"><b>高等数学</b><i>A101</i></div>
+            <div class="course" style="--h:353; --start:5; --step:2"><b>大学英语</b><i>B203</i></div>
+          </div>
+          <div class="day">
+            <div class="course" style="--h:156; --start:3; --step:2"><b>数据结构</b><i>C305</i></div>
+            <div class="course" style="--h:270; --start:7; --step:2"><b>体育</b><i>操场</i></div>
+          </div>
+          <div class="day">
+            <div class="course" style="--h:222; --start:1; --step:2"><b>高等数学</b><i>A101</i></div>
+            <div class="course" style="--h:186; --start:5; --step:2"><b>线性代数</b><i>A102</i></div>
+          </div>
+          <div class="day">
+            <div class="course" style="--h:20; --start:1; --step:2"><b>操作系统</b><i>D401</i></div>
+            <div class="course" style="--h:353; --start:3; --step:2"><b>大学英语</b><i>B203</i></div>
+            <div class="course" style="--h:150; --start:7; --step:2"><b>大学物理</b><i>E201</i></div>
+          </div>
+          <div class="day">
+            <div class="split" style="--start:1; --step:3">
+              <div class="course" style="--h:156"><b>数据结构</b></div>
+              <div class="course" style="--h:28"><b>程序设计</b></div>
+            </div>
+            <div class="course" style="--h:42; --start:5; --step:2"><b>毛概</b><i>F102</i></div>
+          </div>
+        </div>
+      </div>
+      <div class="bottom"><span class="active">课表</span><span>课程</span><span>设置</span></div>
+    </div>
+    <div class="specs"><span>课程名 11.5sp</span><span>教室 9.5sp</span><span>行高 66dp</span><span>时间列 44dp</span></div>
+    <div class="swatches">
+      <span class="sw" style="background:hsl(222 75% 50%)"></span>
+      <span class="sw" style="background:hsl(156 75% 50%)"></span>
+      <span class="sw" style="background:hsl(28 75% 50%)"></span>
+      <span class="sw" style="background:hsl(353 75% 50%)"></span>
+      <span class="sw" style="background:hsl(186 75% 50%)"></span>
+      <span class="sw" style="background:hsl(42 75% 50%)"></span>
+    </div>
+  </section>
+</main>
+
+<p class="note">
+  B / C 会减少一屏可见节数，但课表本身可滚动；P5.5 会把行高做成「紧凑 / 标准 / 舒适」设置项，
+  选中的方案作为标准档。课程色相仍然由用户选的颜色决定，以上只调整饱和度、明度和容器透明度。
+</p>
+
+<script>
+  const btn = document.getElementById('theme');
+  btn.addEventListener('click', () => {
+    document.body.classList.toggle('light');
+    btn.textContent = document.body.classList.contains('light') ? '切换深色' : '切换浅色';
+  });
+</script>
+</body>
+</html>

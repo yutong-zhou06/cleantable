@@ -1,9 +1,13 @@
 package com.zhike.schedule.ui.schedule
 
 import com.zhike.schedule.data.CourseEntity
+import com.zhike.schedule.data.CourseStyle
+import com.zhike.schedule.data.ScheduleDensity
 import com.zhike.schedule.data.WEEK_TYPE_EVEN
 import com.zhike.schedule.data.WEEK_TYPE_ODD
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScheduleLayoutTest {
@@ -123,5 +127,26 @@ class ScheduleLayoutTest {
 
         assertEquals(listOf("Alpha", "Beta"), groups.map { it.first })
         assertEquals(listOf(3L, 2L), groups.first().second.map { it.id })
+    }
+
+    @Test
+    fun gridMetrics_solidAndSoftHaveTheirOwnBaseSizes() {
+        val solid = gridMetrics(CourseStyle.SOLID, ScheduleDensity.STANDARD)
+        val soft = gridMetrics(CourseStyle.SOFT, ScheduleDensity.STANDARD)
+
+        assertEquals(50.dp, solid.rowHeight)
+        assertEquals(40.dp, solid.timeColumnWidth)
+        assertEquals(48.dp, soft.rowHeight)
+        assertEquals(42.dp, soft.timeColumnWidth)
+    }
+
+    @Test
+    fun gridMetrics_densityScalesRowHeight() {
+        val compact = gridMetrics(CourseStyle.SOLID, ScheduleDensity.COMPACT)
+        val standard = gridMetrics(CourseStyle.SOLID, ScheduleDensity.STANDARD)
+        val comfortable = gridMetrics(CourseStyle.SOLID, ScheduleDensity.COMFORTABLE)
+
+        assertTrue(compact.rowHeight < standard.rowHeight)
+        assertTrue(comfortable.rowHeight > standard.rowHeight)
     }
 }
