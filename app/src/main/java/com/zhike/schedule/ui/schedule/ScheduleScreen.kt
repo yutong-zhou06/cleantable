@@ -1,8 +1,6 @@
 package com.zhike.schedule.ui.schedule
 
-import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -63,6 +61,8 @@ import com.zhike.schedule.data.UiPrefs
 import com.zhike.schedule.data.formatWeekRange
 import com.zhike.schedule.data.shiftDays
 import com.zhike.schedule.ui.common.Pill
+import com.zhike.schedule.ui.common.displayNameSafely
+import com.zhike.schedule.ui.common.readBytesFromSafely
 import com.zhike.schedule.ui.settings.BackgroundDialog
 import com.zhike.schedule.ui.theme.ZhikeRadius
 import com.zhike.schedule.ui.theme.ZhikeSpace
@@ -99,11 +99,11 @@ fun ScheduleScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val bytes = readBytesFrom(context, uri)
+        val bytes = readBytesFromSafely(context, uri)
         if (bytes == null) {
             viewModel.notify("读取文件失败")
         } else {
-            viewModel.openFile(displayNameOf(context, uri), bytes)
+            viewModel.openFile(displayNameSafely(context, uri), bytes)
         }
     }
 
@@ -550,15 +550,3 @@ private fun todayWeekdayIndex(): Int {
     val dow = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
     return if (dow == Calendar.SUNDAY) 7 else dow - 1
 }
-
-private fun readBytesFrom(context: Context, uri: Uri): ByteArray? = runCatching {
-    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-}.getOrNull()
-
-/** 取用户选中文件的显示名，用于在导入预览里回显「从哪个文件来的」 */
-private fun displayNameOf(context: Context, uri: Uri): String = runCatching {
-    context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-        val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-        if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
-    }
-}.getOrNull() ?: uri.lastPathSegment.orEmpty()

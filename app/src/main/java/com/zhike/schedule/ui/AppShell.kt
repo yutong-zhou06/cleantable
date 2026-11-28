@@ -37,8 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import com.zhike.schedule.browser.BrowserImportActivity
-import com.zhike.schedule.ui.manage.CourseManageScreen
-import com.zhike.schedule.ui.manage.ManageScreen
+import com.zhike.schedule.ui.courses.CoursesTab
+import com.zhike.schedule.ui.courses.TimetableManageScreen
 import com.zhike.schedule.ui.schedule.ImportPreviewDialog
 import com.zhike.schedule.ui.schedule.ScheduleScreen
 import com.zhike.schedule.ui.schedule.ScheduleViewModel
@@ -77,13 +77,13 @@ fun AppShell(viewModel: ScheduleViewModel) {
 
     // 用 rememberSaveable 顶住旋转 / 进程重建：回到用户离开时的那一屏
     var tab by rememberSaveable { mutableStateOf(AppTab.SCHEDULE) }
-    var courseManageOpen by rememberSaveable { mutableStateOf(false) }
+    var timetableManageOpen by rememberSaveable { mutableStateOf(false) }
 
     val requestedTab by PendingTab.state
     LaunchedEffect(requestedTab) {
         requestedTab?.let {
             tab = it
-            courseManageOpen = false
+            timetableManageOpen = false
             PendingTab.state.value = null
         }
     }
@@ -108,9 +108,9 @@ fun AppShell(viewModel: ScheduleViewModel) {
     // 导入预览提到外壳层：任何 Tab 发起的导入都能弹出，不再强制切回课表
     val importPreview by viewModel.importPreview.collectAsState()
 
-    BackHandler(enabled = courseManageOpen || tab != AppTab.SCHEDULE) {
-        if (courseManageOpen) {
-            courseManageOpen = false
+    BackHandler(enabled = timetableManageOpen || tab != AppTab.SCHEDULE) {
+        if (timetableManageOpen) {
+            timetableManageOpen = false
         } else {
             tab = AppTab.SCHEDULE
         }
@@ -128,7 +128,7 @@ fun AppShell(viewModel: ScheduleViewModel) {
                             // 进入「课程」时总是先回到课表列表；
                             // 再次点「课程」也从课程详情退回列表，符合底部 Tab 的常见预期。
                             if (candidate == AppTab.COURSES) {
-                                courseManageOpen = false
+                                timetableManageOpen = false
                             }
                             tab = candidate
                         },
@@ -160,18 +160,15 @@ fun AppShell(viewModel: ScheduleViewModel) {
                         onOpenBrowser = { openBrowser(context) }
                     )
 
-                    AppTab.COURSES -> if (courseManageOpen) {
-                        CourseManageScreen(
+                    AppTab.COURSES -> if (timetableManageOpen) {
+                        TimetableManageScreen(
                             viewModel = viewModel,
-                            onBack = { courseManageOpen = false }
+                            onBack = { timetableManageOpen = false }
                         )
                     } else {
-                        // P1 先复用现有的「课表管理」页；P4 再合并成真正的课程页
-                        ManageScreen(
+                        CoursesTab(
                             viewModel = viewModel,
-                            onBack = {},
-                            onOpenCourses = { courseManageOpen = true },
-                            showBack = false
+                            onManageTimetables = { timetableManageOpen = true }
                         )
                     }
 
@@ -204,3 +201,4 @@ private fun AppTab.icon(): ImageVector = when (this) {
     AppTab.COURSES -> Icons.AutoMirrored.Filled.List
     AppTab.SETTINGS -> Icons.Default.Settings
 }
+

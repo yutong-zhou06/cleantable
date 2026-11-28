@@ -1,7 +1,5 @@
 package com.zhike.schedule.ui.settings
 
-import android.content.Context
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -63,6 +61,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhike.schedule.data.BgConfig
+import com.zhike.schedule.ui.common.displayNameSafely
+import com.zhike.schedule.ui.common.readBytesFromSafely
+import com.zhike.schedule.ui.common.writeTextToSafely
 import com.zhike.schedule.ui.legal.PrivacyConsent
 import com.zhike.schedule.ui.schedule.ScheduleViewModel
 import com.zhike.schedule.ui.theme.ThemeController
@@ -204,16 +205,9 @@ fun SettingsScreen(
                 SettingsRow(Icons.AutoMirrored.Filled.List, "每节课时间", "${timeSlots.size} 节已配置") {
                     timeSlotEditorVisible = true
                 }
-                SettingsRow(
-                    Icons.Default.Create,
-                    "课表背景",
-                    if (bgConfig.hasImage) "蒙层 ${(bgConfig.mask * 100).toInt()}%" else "未设置"
-                ) {
-                    bgDialogVisible = true
-                }
             }
 
-            SectionTitle("课程数据")
+            SectionTitle("数据")
             SectionCard {
                 SettingsRow(Icons.Default.Search, "从教务网站导入", "内置浏览器 · 正方教务") {
                     onOpenBrowser()
@@ -243,6 +237,13 @@ fun SettingsScreen(
 
             SectionTitle("外观")
             SectionCard {
+                SettingsRow(
+                    Icons.Default.Create,
+                    "课表背景",
+                    if (bgConfig.hasImage) "蒙层 ${(bgConfig.mask * 100).toInt()}%" else "未设置"
+                ) {
+                    bgDialogVisible = true
+                }
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                     Text(
                         "主题模式",
@@ -485,20 +486,4 @@ private fun SettingsRow(
         )
     }
 }
-
-internal fun readBytesFromSafely(context: Context, uri: Uri): ByteArray? = runCatching {
-    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-}.getOrNull()
-
-internal fun writeTextToSafely(context: Context, uri: Uri, text: String): Boolean = runCatching {
-    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
-    true
-}.getOrDefault(false)
-
-internal fun displayNameSafely(context: Context, uri: Uri): String = runCatching {
-    context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-        val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-        if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
-    }
-}.getOrNull() ?: uri.lastPathSegment.orEmpty()
 

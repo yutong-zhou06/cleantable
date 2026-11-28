@@ -1,4 +1,4 @@
-package com.zhike.schedule.ui.manage
+package com.zhike.schedule.ui.courses
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.background
@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
@@ -65,11 +64,9 @@ import java.util.Calendar
  * 删除有二次确认，且正在使用的课表不给删 —— 防手滑是第一原则。
  */
 @Composable
-fun ManageScreen(
+fun TimetableManageScreen(
     viewModel: ScheduleViewModel,
-    onBack: () -> Unit,
-    onOpenCourses: () -> Unit,
-    showBack: Boolean = true
+    onBack: () -> Unit
 ) {
     val context = LocalContext.current
 
@@ -95,22 +92,11 @@ fun ManageScreen(
                     .padding(start = 4.dp, end = 8.dp, top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (showBack) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                } else {
-                    Spacer(Modifier.width(12.dp))
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                 }
                 Text("课表管理", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.weight(1f))
-                // v0.4：已添加课程（按课程名聚合做统一修改）
-                IconButton(onClick = onOpenCourses) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.List,
-                        contentDescription = "已添加课程"
-                    )
-                }
                 IconButton(onClick = { createVisible = true }) {
                     Icon(Icons.Default.Add, contentDescription = "新建课表")
                 }

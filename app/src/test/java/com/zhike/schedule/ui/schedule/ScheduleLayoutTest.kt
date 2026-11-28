@@ -112,4 +112,16 @@ class ScheduleLayoutTest {
         assertEquals(0, filterCourseGroups(groups, "不存在").size)
         assertEquals(2, filterCourseGroups(groups, "   ").size)
     }
+
+    @Test
+    fun groupCoursesByName_sortsGroupsAndSections() {
+        val beta = course(1, day = 2, start = 3, name = "Beta")
+        val alphaLate = course(2, day = 1, start = 5, name = "Alpha")
+        val alphaEarly = course(3, day = 1, start = 1, name = "Alpha")
+
+        val groups = groupCoursesByName(listOf(beta, alphaLate, alphaEarly))
+
+        assertEquals(listOf("Alpha", "Beta"), groups.map { it.first })
+        assertEquals(listOf(3L, 2L), groups.first().second.map { it.id })
+    }
 }

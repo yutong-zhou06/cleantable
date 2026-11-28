@@ -3,7 +3,6 @@ package com.zhike.schedule
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -19,6 +18,8 @@ import com.zhike.schedule.browser.BrowserImportActivity
 import com.zhike.schedule.ui.AppShell
 import com.zhike.schedule.ui.AppTab
 import com.zhike.schedule.ui.PendingTab
+import com.zhike.schedule.ui.common.displayNameSafely
+import com.zhike.schedule.ui.common.readBytesFromSafely
 import com.zhike.schedule.ui.legal.PrivacyConsent
 import com.zhike.schedule.ui.legal.PrivacyConsentDialog
 import com.zhike.schedule.ui.schedule.ScheduleViewModel
@@ -135,20 +136,18 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-        readUriAsync(uri, label = displayNameOf(uri))
+        readUriAsync(uri, label = displayNameSafely(this, uri))
     }
 
     /** 文件管理器「打开方式」：URI 在 data 里 */
     private fun handleView(intent: Intent) {
         val uri = intent.data ?: return
-        readUriAsync(uri, label = displayNameOf(uri))
+        readUriAsync(uri, label = displayNameSafely(this, uri))
     }
 
     private fun readUriAsync(uri: Uri, label: String) {
         lifecycleScope.launch(Dispatchers.IO) {
-            val bytes = runCatching {
-                contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            }.getOrNull()
+            val bytes = readBytesFromSafely(this@MainActivity, uri)
             launch(Dispatchers.Main) {
                 if (bytes == null) {
                     viewModel.notify("读取文件失败")
@@ -158,13 +157,6 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
-    private fun displayNameOf(uri: Uri): String = runCatching {
-        contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
-        }
-    }.getOrNull() ?: uri.lastPathSegment.orEmpty()
 
     override fun onResume() {
         super.onResume()

@@ -117,3 +117,17 @@ fun filterCourseGroups(
             }
     }
 }
+
+/**
+ * 课程页按课程名聚合。
+ *
+ * 组内按星期、开始节次排序；组间按第一节课的星期排序，让课程列表与课表顺序一致。
+ */
+fun groupCoursesByName(
+    courses: List<CourseEntity>
+): List<Pair<String, List<CourseEntity>>> = courses
+    .groupBy { it.name }
+    .map { (name, sections) ->
+        name to sections.sortedWith(compareBy({ it.dayOfWeek }, { it.startNode }))
+    }
+    .sortedWith(compareBy({ it.second.firstOrNull()?.dayOfWeek ?: 9 }, { it.first }))
