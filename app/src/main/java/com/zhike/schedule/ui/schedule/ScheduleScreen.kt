@@ -68,7 +68,6 @@ import com.zhike.schedule.ui.theme.ZhikeRadius
 import com.zhike.schedule.ui.theme.ZhikeSpace
 import com.zhike.schedule.ui.theme.ZhikeType
 import com.zhike.schedule.ui.theme.appDarkTheme
-import kotlinx.coroutines.delay
 import java.util.Calendar
 import kotlin.math.abs
 
@@ -126,9 +125,8 @@ fun ScheduleScreen(
     }
     val slotByNode = remember(timeSlots) { timeSlots.associateBy { it.node } }
 
-    val minuteOfDay = rememberMinuteOfDay()
-    val todayIndex = remember(minuteOfDay) { todayWeekdayIndex() }
-    val todayWeek = remember(config, minuteOfDay) {
+    val todayIndex = remember { todayWeekdayIndex() }
+    val todayWeek = remember(config) {
         if (config.firstWeekStart > 0) {
             config.weekOfDay(System.currentTimeMillis()).coerceIn(1, config.totalWeeks)
         } else {
@@ -146,28 +144,8 @@ fun ScheduleScreen(
         formatWeekRange(start, end)
     }
 
-    val moment = remember(courses, timeSlots, isCurrentWeek, todayIndex, currentWeek, minuteOfDay) {
-        if (isCurrentWeek) {
-            nextCourseMoment(courses, timeSlots, todayIndex, currentWeek, minuteOfDay)
-        } else {
-            null
-        }
-    }
-    val nowOffset = remember(timeSlots, isCurrentWeek, minuteOfDay) {
-        if (isCurrentWeek) {
-            nowLineOffset(
-                slots = timeSlots,
-                minuteOfDay = minuteOfDay,
-                rowHeight = GridMetrics.Standard.rowHeight,
-                headerHeight = GridMetrics.Standard.dayHeaderHeight
-            )
-        } else {
-            null
-        }
-    }
-
-    val showTodayBar = courses.isNotEmpty() && isCurrentWeek
     val pullThresholdPx = with(LocalDensity.current) { 180.dp.toPx() }
+    val hideThresholdPx = with(LocalDensity.current) { 80.dp.toPx() }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -212,48 +190,10 @@ fun ScheduleScreen(
                 }
             )
 
-            AnimatedVisibility(
-                visible = weekStripVisible,
-                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
-            ) {
-                WeekStrip(
-                    totalWeeks = config.totalWeeks,
-                    currentWeek = currentWeek,
-                    onSelect = {
-                        viewModel.jumpToWeek(it)
-                        weekStripVisible = false
-                    }
-                )
-            }
-
-            if (showTodayBar) {
-                TodayBar(
-                    moment = moment,
-                    slots = slotByNode,
-                    minuteOfDay = minuteOfDay,
-                    onOpen = { detailCourse = it },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
-
-            if (courses.isEmpty()) {
-                EmptyScheduleCard(
-                    onOpenBrowser = onOpenBrowser,
-                    onImportFile = { importLauncher.launch(arrayOf("*/*")) },
-                    onAdd = {
-                        editingCourse = null
-                        presetDay = null
-                        presetNode = null
-                        editorVisible = true
-                    }
-                )
-            }
-
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .pointerInput(pullThresholdPx) {
+                    .pointerInput(pullThresholdPx, hideThresholdPx) {
                         // Initial 阶段只观察、不消费：先于滚动和点击拿到位移，
                         // 所以不会被课程块/滚动容器吞掉，也不影响横滑和点击。
                         awaitEachGesture {
@@ -272,36 +212,74 @@ fun ScheduleScreen(
                                 dx += change.positionChange().x
                                 if (!change.pressed) break
                             }
-                            if (dy > pullThresholdPx && abs(dy) > abs(dx) * 2f) {
-                                weekStripVisible = true
+                            when {
+                                // 明显下拉，展开周次条
+                                dy > pullThresholdPx && abs(dy) > abs(dx) * 2f -> {
+                                    weekStripVisible = true
+                                }
+
+                                // 周次条展开时明显上滑，收起
+                                weekStripVisible && dy < -hideThresholdPx &&
+                                    abs(dy) > abs(dx) * 1.5f -> {
+                                    weekStripVisible = false
+                                }
                             }
                         }
                     }
             ) {
-                WeekGrid(
-                    courses = courses,
-                    slotByNode = slotByNode,
-                    maxNode = maxNode,
-                    week = currentWeek,
-                    dayDates = dayDates,
-                    todayIndex = todayIndex,
-                    dark = dark,
-                    bgConfig = bgConfig,
-                    nowOffset = nowOffset,
-                    showNonCurrent = !onlyCurrentWeek,
-                    onCourseClick = { detailCourse = it },
-                    onEmptyClick = { day, node ->
-                        editingCourse = null
-                        presetDay = day
-                        presetNode = node
-                        editorVisible = true
-                    },
-                    onLongPressGrid = { bgDialogVisible = true },
-                    onSwipeWeek = { direction ->
-                        if (direction > 0) viewModel.nextWeek() else viewModel.previousWeek()
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
+                Column(modifier = Modifier.fillMaxSize()) {
+                    AnimatedVisibility(
+                        visible = weekStripVisible,
+                        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
+                    ) {
+                        WeekStrip(
+                            totalWeeks = config.totalWeeks,
+                            currentWeek = currentWeek,
+                            onSelect = {
+                                viewModel.jumpToWeek(it)
+                                weekStripVisible = false
+                            }
+                        )
+                    }
+
+                    if (courses.isEmpty()) {
+                        EmptyScheduleCard(
+                            onOpenBrowser = onOpenBrowser,
+                            onImportFile = { importLauncher.launch(arrayOf("*/*")) },
+                            onAdd = {
+                                editingCourse = null
+                                presetDay = null
+                                presetNode = null
+                                editorVisible = true
+                            }
+                        )
+                    }
+
+                    WeekGrid(
+                        courses = courses,
+                        slotByNode = slotByNode,
+                        maxNode = maxNode,
+                        week = currentWeek,
+                        dayDates = dayDates,
+                        todayIndex = if (isCurrentWeek) todayIndex else -1,
+                        dark = dark,
+                        bgConfig = bgConfig,
+                        showNonCurrent = !onlyCurrentWeek,
+                        onCourseClick = { detailCourse = it },
+                        onEmptyClick = { day, node ->
+                            editingCourse = null
+                            presetDay = day
+                            presetNode = node
+                            editorVisible = true
+                        },
+                        onLongPressGrid = { bgDialogVisible = true },
+                        onSwipeWeek = { direction ->
+                            if (direction > 0) viewModel.nextWeek() else viewModel.previousWeek()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -565,24 +543,6 @@ private fun EmptyAction(
                 .padding(vertical = 10.dp)
         )
     }
-}
-
-@Composable
-private fun rememberMinuteOfDay(): Int {
-    var minute by remember { mutableStateOf(currentMinuteOfDay()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            val now = currentMinuteOfDay()
-            if (now != minute) minute = now
-            delay(30_000)
-        }
-    }
-    return minute
-}
-
-private fun currentMinuteOfDay(): Int {
-    val calendar = Calendar.getInstance()
-    return calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE)
 }
 
 /** 1 = 周一 … 7 = 周日 */

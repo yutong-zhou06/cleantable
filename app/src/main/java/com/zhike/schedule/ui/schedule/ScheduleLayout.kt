@@ -5,7 +5,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhike.schedule.data.CourseEntity
-import com.zhike.schedule.data.TimeSlotEntity
 
 /**
  * 课表网格的尺寸参数。
@@ -54,12 +53,6 @@ fun GridMetrics.withDensity(density: CourseDensity): GridMetrics = when (density
     )
 }
 
-/** 「当前正在上」或「下一节」，用于首页今日条。 */
-sealed interface CourseMoment {
-    data class Ongoing(val course: CourseEntity, val endMinute: Int) : CourseMoment
-    data class Upcoming(val course: CourseEntity, val startMinute: Int) : CourseMoment
-}
-
 /**
  * 把一天内的课程按时间重叠分组成若干块。
  *
@@ -101,81 +94,9 @@ fun coursesForWeek(
     return courses.filter { it.activeIn(week) }
 }
 
-/**
- * 算出「现在正在上 / 接下来要上」的课。
- *
- * 规则：
- * - 只考虑 [dayOfWeek] 当天、第 [week] 周真正要上的课；
- * - 正在上：开始时间 <= 当前分钟 < 结束时间，多条重叠时取最晚开始的那条；
- * - 下一节：开始时间 > 当前分钟里最早的一条；
- * - 当天课程全部结束或作息缺失时返回 null，由界面显示「今天没有课了」。
- */
-fun nextCourseMoment(
-    courses: List<CourseEntity>,
-    slots: List<TimeSlotEntity>,
-    dayOfWeek: Int,
-    week: Int,
-    minuteOfDay: Int
-): CourseMoment? {
-    val slotByNode = slots.associateBy { it.node }
-    val timed = courses.asSequence()
-        .filter { it.dayOfWeek == dayOfWeek && it.activeIn(week) }
-        .mapNotNull { course ->
-            val start = slotByNode[course.startNode]?.start?.totalMinutes
-                ?: return@mapNotNull null
-            val end = slotByNode[course.endNode]?.end?.totalMinutes
-                ?: return@mapNotNull null
-            TimedCourse(course, start, end)
-        }
-        .toList()
-
-    val ongoing = timed
-        .filter { minuteOfDay >= it.start && minuteOfDay < it.end }
-        .maxByOrNull { it.start }
-    if (ongoing != null) return CourseMoment.Ongoing(ongoing.course, ongoing.end)
-
-    val upcoming = timed
-        .filter { it.start > minuteOfDay }
-        .minByOrNull { it.start }
-        ?: return null
-    return CourseMoment.Upcoming(upcoming.course, upcoming.start)
-}
-
 /** 周次条的完整数据源，保证 1..total 连续且至少有一个值。 */
 fun weekNumbers(totalWeeks: Int): List<Int> =
     (1..totalWeeks.coerceAtLeast(1)).toList()
-
-/**
- * 当前时间线在网格中的纵向偏移（从星期表头下方算起，已包含表头高度）。
- *
- * 规则：
- * - 落在某一节的时间范围内 → 按分钟比例插在这节内部；
- * - 落在两节之间的空档 → 贴在上一节的底边；
- * - 第一节课之前、最后一节之后、或作息缺失 → 不画线（返回 null）。
- */
-fun nowLineOffset(
-    slots: List<TimeSlotEntity>,
-    minuteOfDay: Int,
-    rowHeight: Dp,
-    headerHeight: Dp
-): Dp? {
-    val ordered = slots.sortedBy { it.node }
-    for (slot in ordered) {
-        val start = slot.start?.totalMinutes ?: continue
-        val end = slot.end?.totalMinutes ?: continue
-        if (minuteOfDay in start until end) {
-            val fraction = if (end == start) 0f else (minuteOfDay - start).toFloat() / (end - start)
-            return headerHeight + rowHeight * (slot.node - 1 + fraction)
-        }
-    }
-
-    val before = ordered.lastOrNull { (it.end?.totalMinutes ?: -1) <= minuteOfDay }
-    val after = ordered.firstOrNull { (it.start?.totalMinutes ?: Int.MAX_VALUE) > minuteOfDay }
-    if (before != null && after != null && after.node == before.node + 1) {
-        return headerHeight + rowHeight * before.node
-    }
-    return null
-}
 
 /**
  * 课程页搜索：课程名、教师、教室任一命中即保留整门课的分节。
@@ -196,9 +117,3 @@ fun filterCourseGroups(
             }
     }
 }
-
-private data class TimedCourse(
-    val course: CourseEntity,
-    val start: Int,
-    val end: Int
-)

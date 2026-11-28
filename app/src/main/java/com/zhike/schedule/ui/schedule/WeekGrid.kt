@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -81,7 +80,6 @@ fun WeekGrid(
     todayIndex: Int,
     dark: Boolean,
     bgConfig: BgConfig,
-    nowOffset: Dp?,
     showNonCurrent: Boolean,
     onCourseClick: (CourseEntity) -> Unit,
     onEmptyClick: (day: Int, node: Int) -> Unit,
@@ -236,18 +234,6 @@ fun WeekGrid(
                             )
                         }
                     }
-                }
-
-                // 当前时间线：随网格一起滚动，只在本周显示
-                if (nowOffset != null) {
-                    Box(
-                        modifier = Modifier
-                            .offset(y = nowOffset)
-                            .padding(start = metrics.timeColumnWidth)
-                            .fillMaxWidth()
-                            .height(1.5.dp)
-                            .background(MaterialTheme.colorScheme.error)
-                    )
                 }
             }
 
