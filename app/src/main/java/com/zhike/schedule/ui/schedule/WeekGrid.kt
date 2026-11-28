@@ -16,7 +16,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,15 +50,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhike.schedule.data.BgConfig
@@ -67,8 +61,6 @@ import com.zhike.schedule.data.CourseBlockInfo
 import com.zhike.schedule.data.CourseEntity
 import com.zhike.schedule.data.CourseStyle
 import com.zhike.schedule.data.TimeSlotEntity
-import com.zhike.schedule.data.WEEK_TYPE_EVEN
-import com.zhike.schedule.data.WEEK_TYPE_ODD
 import com.zhike.schedule.data.formatDayNumber
 import com.zhike.schedule.ui.theme.courseColors
 import kotlinx.coroutines.Dispatchers
@@ -376,22 +368,30 @@ private fun CourseBlock(
     val highFontScale = LocalDensity.current.fontScale >= 1.4f
     val showDetails = !highFontScale && height.value >= metrics.rowHeight.value * 1.6f
     // 信息档位由用户在「外观 / 长按课表」里选择：
-    // 简洁只留课程名；标准带教室与周次；详细再加教师。
-    // 单节块太矮，任何档位都只显示教室，避免把课程名挤没。
-    val metaLines = when {
+    // 简洁只留课程名；标准加教室；详细再含教师。
+    // 教室在窄格里最多两行，宁可占高也不省略具体地点。
+    // 单节块太矮，任何档位都只显示一行教室，避免把课程名挤没。
+    val metaLines: List<MetaLine> = when {
         highFontScale || courseBlockInfo == CourseBlockInfo.COMPACT -> emptyList()
-        !showDetails -> listOfNotNull(course.room.takeIf { it.isNotBlank() })
         else -> buildList {
-            if (course.room.isNotBlank()) add(course.room)
-            if (courseBlockInfo == CourseBlockInfo.DETAILED && course.teacher.isNotBlank()) {
-                add(course.teacher)
+            if (course.room.isNotBlank()) {
+                add(MetaLine(course.room, if (showDetails) 2 else 1))
             }
-            add(compactWeekLabel(course))
+            if (showDetails &&
+                courseBlockInfo == CourseBlockInfo.DETAILED &&
+                course.teacher.isNotBlank()
+            ) {
+                add(MetaLine(course.teacher, 1))
+            }
         }
     }
-    val metaHeight = (metrics.courseRoomLineHeight.value * metaLines.size).dp
+    val metaHeight =
+        (metrics.courseRoomLineHeight.value * metaLines.sumOf { it.maxLines }).dp
     val nameHeight = (height - metaHeight - 8.dp).coerceAtLeast(20.dp)
-    val nameMaxLines = if (height.value >= metrics.rowHeight.value * 1.6f) 6 else 2
+    // 名称统一字号，最多 8 个字；剩余高度按行数取整，至少一行。
+    val nameMaxLines = (nameHeight.value / metrics.courseNameLineHeight.value)
+        .toInt()
+        .coerceIn(1, 3)
 
     Row(
         modifier = Modifier
@@ -430,22 +430,23 @@ private fun CourseBlock(
                 .padding(start = 5.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
             verticalArrangement = Arrangement.Top
         ) {
-            AutoSizeCourseName(
-                text = course.name,
-                preferredSize = metrics.courseNameSize,
-                minSize = 9.sp,
-                maxLines = nameMaxLines,
-                maxHeight = nameHeight,
+            Text(
+                text = truncateCourseName(course.name),
+                fontSize = metrics.courseNameSize,
+                lineHeight = metrics.courseNameLineHeight,
+                fontWeight = FontWeight.SemiBold,
                 color = colors.content,
+                maxLines = nameMaxLines,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth()
             )
             metaLines.forEach { line ->
                 Text(
-                    line,
+                    line.text,
                     fontSize = metrics.courseRoomSize,
                     lineHeight = metrics.courseRoomLineHeight,
                     color = colors.content.copy(alpha = 0.72f),
-                    maxLines = 1,
+                    maxLines = line.maxLines,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 1.dp)
                 )
@@ -454,61 +455,8 @@ private fun CourseBlock(
     }
 }
 
-/**
- * 自适应课程名：在给定宽高内从首选字号逐级缩小，尽量把完整名称塞进块里。
- * 只有缩到 9sp 仍放不下时才使用省略号。
- */
-@Composable
-private fun AutoSizeCourseName(
-    text: String,
-    preferredSize: TextUnit,
-    minSize: TextUnit,
-    maxLines: Int,
-    maxHeight: Dp,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    BoxWithConstraints(modifier = modifier) {
-        val density = LocalDensity.current
-        val widthPx = with(density) { maxWidth.toPx() }.toInt()
-        val heightPx = with(density) { maxHeight.toPx() }.toInt()
-        val measurer = rememberTextMeasurer()
-        var chosen = minSize
-        var size = preferredSize.value
-
-        while (size >= minSize.value) {
-            val lineHeight = (size * 1.16f).sp
-            val style = TextStyle(
-                fontSize = size.sp,
-                lineHeight = lineHeight,
-                fontWeight = FontWeight.SemiBold
-            )
-            val result = measurer.measure(
-                text = AnnotatedString(text),
-                style = style,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = maxLines,
-                constraints = Constraints(maxWidth = widthPx)
-            )
-            if (!result.hasVisualOverflow && result.size.height <= heightPx) {
-                chosen = size.sp
-                break
-            }
-            size -= 0.5f
-        }
-
-        Text(
-            text = text,
-            fontSize = chosen,
-            lineHeight = (chosen.value * 1.16f).sp,
-            fontWeight = FontWeight.SemiBold,
-            color = color,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-}
+/** 课程块里的一行附加信息。maxLines 用来给较长的教室留出两行高度。 */
+private data class MetaLine(val text: String, val maxLines: Int)
 
 /**
  * 同一时段有 N 门课时，等宽并排。
@@ -581,7 +529,7 @@ private fun SplitCourseBlock(
                             .background(colors.accent)
                     )
                     Text(
-                        course.name,
+                        truncateCourseName(course.name),
                         fontSize = metrics.courseNameSize,
                         lineHeight = metrics.courseNameLineHeight,
                         fontWeight = FontWeight.Medium,
@@ -656,17 +604,11 @@ private fun describeCourse(course: CourseEntity, ghost: Boolean): String = build
     if (ghost) append("，非本周")
 }
 
-/** 网格里横向空间有限，把「1-16 周 单」压成「1-16单」。 */
-private fun compactWeekLabel(course: CourseEntity): String {
-    val base = course.weekLabel()
-        .removeSuffix(" 单")
-        .removeSuffix(" 双")
-        .removeSuffix(" 周")
-    return when (course.weekType) {
-        WEEK_TYPE_ODD -> "${base}单"
-        WEEK_TYPE_EVEN -> "${base}双"
-        else -> base
-    }
+/** 课程名最多 8 个字，超出补省略号；按码点计数，避免截断生僻字或 emoji。 */
+private fun truncateCourseName(name: String): String {
+    val points = name.codePoints().toArray()
+    if (points.size <= 8) return name
+    return String(points, 0, 8) + "…"
 }
 
 /**

@@ -162,7 +162,7 @@ fun BackgroundDialog(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    "简洁只显示课程名；标准含教室和周次；详细再含教师",
+                    "简洁只显示课程名；标准加教室；详细再含教师",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
