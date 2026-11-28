@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -354,6 +355,13 @@ private fun CourseBlock(
         animationSpec = tween(120),
         label = "coursePress"
     )
+    val highFontScale = LocalDensity.current.fontScale >= 1.4f
+    val showDetails = !highFontScale && height.value >= metrics.rowHeight.value * 1.6f
+    val nameLines = when {
+        highFontScale && height.value >= metrics.rowHeight.value * 1.6f -> 3
+        highFontScale -> 1
+        else -> 2
+    }
 
     Row(
         modifier = Modifier
@@ -398,10 +406,10 @@ private fun CourseBlock(
                 lineHeight = metrics.courseNameLineHeight,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.content,
-                maxLines = 2,
+                maxLines = nameLines,
                 overflow = TextOverflow.Ellipsis
             )
-            if (height.value >= metrics.rowHeight.value * 1.6f) {
+            if (showDetails) {
                 if (course.room.isNotBlank()) {
                     Text(
                         course.room,
@@ -431,7 +439,7 @@ private fun CourseBlock(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-            } else if (course.room.isNotBlank()) {
+            } else if (!highFontScale && course.room.isNotBlank()) {
                 Text(
                     course.room,
                     fontSize = metrics.courseRoomSize,
