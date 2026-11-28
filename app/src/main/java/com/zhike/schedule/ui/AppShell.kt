@@ -150,7 +150,7 @@ fun AppShell(viewModel: ScheduleViewModel) {
             AnimatedContent(
                 targetState = tab,
                 transitionSpec = {
-                    fadeIn(tween(180)) togetherWith fadeOut(tween(150))
+                    fadeIn(tween(220)) togetherWith fadeOut(tween(180))
                 },
                 label = "tab"
             ) { target ->

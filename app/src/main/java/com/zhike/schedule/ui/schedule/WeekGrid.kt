@@ -46,6 +46,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -273,6 +276,7 @@ private fun DayColumn(
                 EmptyCell(
                     height = metrics.rowHeight,
                     isToday = isToday,
+                    description = "周${WEEKDAY_LABELS[day - 1]} 第 $node 节，添加课程",
                     onClick = { onEmptyClick(day, node) },
                     onLongClick = onLongPressGrid
                 )
@@ -311,6 +315,7 @@ private fun DayColumn(
             EmptyCell(
                 height = metrics.rowHeight,
                 isToday = isToday,
+                description = "周${WEEKDAY_LABELS[day - 1]} 第 $node 节，添加课程",
                 onClick = { onEmptyClick(day, node) },
                 onLongClick = onLongPressGrid
             )
@@ -351,9 +356,14 @@ private fun CourseBlock(
             .alpha(if (ghost) 0.45f else 1f)
             .clip(RoundedCornerShape(9.dp))
             .background(colors.container)
+            .semantics(mergeDescendants = true) {
+                contentDescription = describeCourse(course, ghost)
+            }
             .combinedClickable(
                 interactionSource = interaction,
                 indication = null,
+                onClickLabel = "查看课程详情",
+                onLongClickLabel = "课表背景",
                 onClick = onClick,
                 onLongClick = onLongClick
             )
@@ -384,7 +394,7 @@ private fun CourseBlock(
                     fontSize = metrics.courseRoomSize,
                     lineHeight = metrics.courseRoomLineHeight,
                     color = colors.content.copy(alpha = 0.72f),
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 1.dp)
                 )
@@ -443,9 +453,14 @@ private fun SplitCourseBlock(
                         .alpha(if (ghost) 0.45f else 1f)
                         .clip(RoundedCornerShape(9.dp))
                         .background(colors.container)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = describeCourse(course, ghost)
+                        }
                         .combinedClickable(
                             interactionSource = interaction,
                             indication = null,
+                            onClickLabel = "查看课程详情",
+                            onLongClickLabel = "课表背景",
                             onClick = { onCourseClick(course) },
                             onLongClick = onLongClick
                         ),
@@ -478,6 +493,7 @@ private fun SplitCourseBlock(
                 .clip(RoundedCornerShape(6.dp))
                 .background(MaterialTheme.colorScheme.onSurface)
                 .padding(horizontal = 4.dp, vertical = 1.dp)
+                .clearAndSetSemantics { }
         ) {
             Text(
                 "${group.size}",
@@ -494,6 +510,7 @@ private fun SplitCourseBlock(
 private fun EmptyCell(
     height: Dp,
     isToday: Boolean,
+    description: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -512,11 +529,23 @@ private fun EmptyCell(
                 width = 0.4.dp,
                 color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
             )
+            .semantics { contentDescription = description }
             .combinedClickable(
+                onClickLabel = "添加课程",
+                onLongClickLabel = "课表背景",
                 onClick = onClick,
                 onLongClick = onLongClick
             )
     )
+}
+
+private fun describeCourse(course: CourseEntity, ghost: Boolean): String = buildString {
+    append("周${WEEKDAY_LABELS[course.dayOfWeek.coerceIn(1, 7) - 1]}")
+    append("，第 ${course.startNode} 到 ${course.endNode} 节")
+    append("，${course.name}")
+    if (course.room.isNotBlank()) append("，教室 ${course.room}")
+    if (course.teacher.isNotBlank()) append("，教师 ${course.teacher}")
+    if (ghost) append("，非本周")
 }
 
 /**

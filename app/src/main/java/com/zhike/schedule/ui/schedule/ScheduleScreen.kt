@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -377,7 +378,11 @@ private fun ScheduleHeader(
                     "第 $week 周",
                     fontSize = 25.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 2.dp)
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .padding(top = 2.dp)
                 )
                 Text(
                     if (weekStripVisible) "▴" else "▾",
@@ -390,6 +395,8 @@ private fun ScheduleHeader(
                 rangeText,
                 fontSize = 11.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 1.dp)
             )
         }
@@ -397,19 +404,24 @@ private fun ScheduleHeader(
         IconButton(onClick = onPrevious, enabled = canPrevious) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "上一周")
         }
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.surfaceVariant,
+        Box(
             modifier = Modifier
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .clip(RoundedCornerShape(50))
-                .clickable(onClick = onToday)
+                .clickable(onClick = onToday),
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                "今天",
-                style = ZhikeType.label,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-            )
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceVariant
+            ) {
+                Text(
+                    "今天",
+                    style = ZhikeType.label,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
         }
         IconButton(onClick = onNext, enabled = canNext) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "下一周")
@@ -429,27 +441,32 @@ private fun FilterRow(
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = if (onlyCurrentWeek) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant
-            },
+        Box(
             modifier = Modifier
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .clip(RoundedCornerShape(50))
-                .clickable { onToggle(!onlyCurrentWeek) }
+                .clickable { onToggle(!onlyCurrentWeek) },
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                "只看本周",
-                style = ZhikeType.label,
+            Surface(
+                shape = RoundedCornerShape(50),
                 color = if (onlyCurrentWeek) {
-                    MaterialTheme.colorScheme.onPrimary
+                    MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-            )
+                    MaterialTheme.colorScheme.surfaceVariant
+                }
+            ) {
+                Text(
+                    "只看本周",
+                    style = ZhikeType.label,
+                    color = if (onlyCurrentWeek) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
         }
     }
 }
