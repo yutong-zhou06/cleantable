@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhike.schedule.data.BgConfig
+import com.zhike.schedule.data.CourseBlockInfo
 import com.zhike.schedule.data.CourseEntity
 import com.zhike.schedule.data.CourseStyle
 import com.zhike.schedule.data.TimeSlotEntity
@@ -93,6 +94,7 @@ fun WeekGrid(
     todayIndex: Int,
     dark: Boolean,
     courseStyle: CourseStyle,
+    courseBlockInfo: CourseBlockInfo,
     bgConfig: BgConfig,
     showNonCurrent: Boolean,
     onCourseClick: (CourseEntity) -> Unit,
@@ -246,6 +248,7 @@ fun WeekGrid(
                                 isToday = day == todayIndex,
                                 dark = dark,
                                 courseStyle = courseStyle,
+                                courseBlockInfo = courseBlockInfo,
                                 metrics = metrics,
                                 showNonCurrent = showNonCurrent,
                                 onCourseClick = onCourseClick,
@@ -273,6 +276,7 @@ private fun DayColumn(
     isToday: Boolean,
     dark: Boolean,
     courseStyle: CourseStyle,
+    courseBlockInfo: CourseBlockInfo,
     metrics: GridMetrics,
     showNonCurrent: Boolean,
     onCourseClick: (CourseEntity) -> Unit,
@@ -312,6 +316,7 @@ private fun DayColumn(
                     height = blockHeight,
                     dark = dark,
                     courseStyle = courseStyle,
+                    courseBlockInfo = courseBlockInfo,
                     metrics = metrics,
                     ghost = !group.first().activeIn(week),
                     onClick = { onCourseClick(group.first()) },
@@ -352,6 +357,7 @@ private fun CourseBlock(
     height: Dp,
     dark: Boolean,
     courseStyle: CourseStyle,
+    courseBlockInfo: CourseBlockInfo,
     metrics: GridMetrics,
     ghost: Boolean,
     onClick: () -> Unit,
@@ -369,17 +375,17 @@ private fun CourseBlock(
     )
     val highFontScale = LocalDensity.current.fontScale >= 1.4f
     val showDetails = !highFontScale && height.value >= metrics.rowHeight.value * 1.6f
-    val keepNameFocused = course.name.length > 9
+    // 信息档位由用户在「外观 / 长按课表」里选择：
+    // 简洁只留课程名；标准带教室与周次；详细再加教师。
+    // 单节块太矮，任何档位都只显示教室，避免把课程名挤没。
     val metaLines = when {
-        highFontScale -> emptyList()
+        highFontScale || courseBlockInfo == CourseBlockInfo.COMPACT -> emptyList()
         !showDetails -> listOfNotNull(course.room.takeIf { it.isNotBlank() })
-        keepNameFocused -> listOfNotNull(
-            course.room.takeIf { it.isNotBlank() },
-            compactWeekLabel(course)
-        )
         else -> buildList {
             if (course.room.isNotBlank()) add(course.room)
-            if (course.teacher.isNotBlank()) add(course.teacher)
+            if (courseBlockInfo == CourseBlockInfo.DETAILED && course.teacher.isNotBlank()) {
+                add(course.teacher)
+            }
             add(compactWeekLabel(course))
         }
     }
@@ -424,19 +430,15 @@ private fun CourseBlock(
                 .padding(start = 5.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
             verticalArrangement = Arrangement.Top
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(nameHeight)
-            ) {
-                AutoSizeCourseName(
-                    text = course.name,
-                    preferredSize = metrics.courseNameSize,
-                    minSize = 9.sp,
-                    maxLines = nameMaxLines,
-                    color = colors.content
-                )
-            }
+            AutoSizeCourseName(
+                text = course.name,
+                preferredSize = metrics.courseNameSize,
+                minSize = 9.sp,
+                maxLines = nameMaxLines,
+                maxHeight = nameHeight,
+                color = colors.content,
+                modifier = Modifier.fillMaxWidth()
+            )
             metaLines.forEach { line ->
                 Text(
                     line,
@@ -462,9 +464,11 @@ private fun AutoSizeCourseName(
     preferredSize: TextUnit,
     minSize: TextUnit,
     maxLines: Int,
-    color: Color
+    maxHeight: Dp,
+    color: Color,
+    modifier: Modifier = Modifier
 ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier) {
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }.toInt()
         val heightPx = with(density) { maxHeight.toPx() }.toInt()

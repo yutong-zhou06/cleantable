@@ -89,8 +89,9 @@ fun ScheduleScreen(
     var onlyCurrentWeek by remember { mutableStateOf(UiPrefs.onlyCurrentWeek(context)) }
     var weekStripVisible by remember { mutableStateOf(false) }
 
-    val courseStyle = remember { UiPrefs.courseStyle(context) }
-    val density = remember { UiPrefs.scheduleDensity(context) }
+    var courseStyle by remember { mutableStateOf(UiPrefs.courseStyle(context)) }
+    var density by remember { mutableStateOf(UiPrefs.scheduleDensity(context)) }
+    var courseBlockInfo by remember { mutableStateOf(UiPrefs.courseBlockInfo(context)) }
     val metrics = remember(courseStyle, density) { gridMetrics(courseStyle, density) }
 
     var editorVisible by remember { mutableStateOf(false) }
@@ -270,6 +271,7 @@ fun ScheduleScreen(
                         todayIndex = if (isCurrentWeek) todayIndex else -1,
                         dark = dark,
                         courseStyle = courseStyle,
+                        courseBlockInfo = courseBlockInfo,
                         bgConfig = bgConfig,
                         showNonCurrent = !onlyCurrentWeek,
                         onCourseClick = { detailCourse = it },
@@ -334,6 +336,11 @@ fun ScheduleScreen(
         BackgroundDialog(
             current = bgConfig,
             dark = dark,
+            courseBlockInfo = courseBlockInfo,
+            onCourseBlockInfoChange = {
+                courseBlockInfo = it
+                UiPrefs.saveCourseBlockInfo(context, it)
+            },
             onDismiss = { bgDialogVisible = false },
             onPickImage = {
                 bgDialogVisible = false

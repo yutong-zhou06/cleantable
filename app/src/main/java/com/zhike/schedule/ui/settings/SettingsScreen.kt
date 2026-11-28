@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhike.schedule.data.BgConfig
+import com.zhike.schedule.data.CourseBlockInfo
 import com.zhike.schedule.data.CourseStyle
 import com.zhike.schedule.data.ScheduleDensity
 import com.zhike.schedule.data.UiPrefs
@@ -108,6 +109,7 @@ fun SettingsScreen(
     val themeMode by ThemeController.mode
     var courseStyle by remember { mutableStateOf(UiPrefs.courseStyle(context)) }
     var scheduleDensity by remember { mutableStateOf(UiPrefs.scheduleDensity(context)) }
+    var courseBlockInfo by remember { mutableStateOf(UiPrefs.courseBlockInfo(context)) }
     val maxNode = maxOf(timeSlots.size, courses.maxOfOrNull { it.endNode } ?: 0, 1)
 
     val importLauncher = rememberLauncherForActivityResult(
@@ -296,6 +298,28 @@ fun SettingsScreen(
                 }
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                     Text(
+                        "课程块信息",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        "简洁只显示课程名；标准含教室和周次；详细再含教师",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SegmentedControl(
+                        options = CourseBlockInfo.entries.map { it.label },
+                        selectedIndex = courseBlockInfo.ordinal,
+                        onSelect = { index ->
+                            val next = CourseBlockInfo.entries[index]
+                            courseBlockInfo = next
+                            UiPrefs.saveCourseBlockInfo(context, next)
+                        }
+                    )
+                }
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Text(
                         "主题模式",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
@@ -395,6 +419,11 @@ fun SettingsScreen(
         BackgroundDialog(
             current = bgConfig,
             dark = appDarkTheme(),
+            courseBlockInfo = courseBlockInfo,
+            onCourseBlockInfoChange = {
+                courseBlockInfo = it
+                UiPrefs.saveCourseBlockInfo(context, it)
+            },
             onDismiss = { bgDialogVisible = false },
             onPickImage = {
                 bgDialogVisible = false

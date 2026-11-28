@@ -14,6 +14,7 @@ object UiPrefs {
     private const val KEY_ONLY_CURRENT_WEEK = "only_current_week"
     private const val KEY_COURSE_STYLE = "course_style"
     private const val KEY_SCHEDULE_DENSITY = "schedule_density"
+    private const val KEY_COURSE_BLOCK_INFO = "course_block_info"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -41,5 +42,14 @@ object UiPrefs {
 
     fun saveScheduleDensity(context: Context, density: ScheduleDensity) {
         prefs(context).edit().putString(KEY_SCHEDULE_DENSITY, density.name).apply()
+    }
+
+    /** 默认标准：课程名 + 教室 + 周次，不显示教师。 */
+    fun courseBlockInfo(context: Context): CourseBlockInfo = runCatching {
+        CourseBlockInfo.valueOf(prefs(context).getString(KEY_COURSE_BLOCK_INFO, null).orEmpty())
+    }.getOrDefault(CourseBlockInfo.STANDARD)
+
+    fun saveCourseBlockInfo(context: Context, info: CourseBlockInfo) {
+        prefs(context).edit().putString(KEY_COURSE_BLOCK_INFO, info.name).apply()
     }
 }

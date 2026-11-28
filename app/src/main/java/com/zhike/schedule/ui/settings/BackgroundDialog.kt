@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -32,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.zhike.schedule.data.BgConfig
+import com.zhike.schedule.data.CourseBlockInfo
+import com.zhike.schedule.ui.common.SegmentedControl
 
 /**
  * 课表背景设置。
@@ -44,6 +48,8 @@ import com.zhike.schedule.data.BgConfig
 fun BackgroundDialog(
     current: BgConfig,
     dark: Boolean,
+    courseBlockInfo: CourseBlockInfo,
+    onCourseBlockInfoChange: (CourseBlockInfo) -> Unit,
     onDismiss: () -> Unit,
     onPickImage: () -> Unit,
     onMaskChange: (Float) -> Unit,
@@ -59,7 +65,11 @@ fun BackgroundDialog(
                 .fillMaxWidth()
                 .heightIn(max = 520.dp)
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(
+                modifier = Modifier
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
                 Text("课表背景", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -143,6 +153,26 @@ fun BackgroundDialog(
                     else "浓度越高文字越清楚",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    "课程块信息",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    "简洁只显示课程名；标准含教室和周次；详细再含教师",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                SegmentedControl(
+                    options = CourseBlockInfo.entries.map { it.label },
+                    selectedIndex = courseBlockInfo.ordinal,
+                    onSelect = { index ->
+                        onCourseBlockInfoChange(CourseBlockInfo.entries[index])
+                    }
                 )
 
                 Spacer(Modifier.height(18.dp))
