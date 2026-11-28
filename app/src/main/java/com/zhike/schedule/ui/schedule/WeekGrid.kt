@@ -16,6 +16,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,10 +51,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhike.schedule.data.BgConfig
@@ -371,17 +377,28 @@ private fun CourseBlock(
     // 简洁只留课程名；标准加教室；详细再含教师。
     // 教室在窄格里最多两行，宁可占高也不省略具体地点。
     // 单节块太矮，任何档位都只显示一行教室，避免把课程名挤没。
+    // 教室可用行数：按块高扣除名称至少两行后计算；
+    // 标准档最多 4 行，详细档要给教师留行，最多 3 行；单节块只给 1 行。
+    val roomLineCap = if (courseBlockInfo == CourseBlockInfo.DETAILED) 3 else 4
+    val roomLines = if (showDetails) {
+        ((height.value - 6f - metrics.courseNameLineHeight.value * 2f) /
+            metrics.courseRoomLineHeight.value)
+            .toInt()
+            .coerceIn(1, roomLineCap)
+    } else {
+        1
+    }
     val metaLines: List<MetaLine> = when {
         highFontScale || courseBlockInfo == CourseBlockInfo.COMPACT -> emptyList()
         else -> buildList {
             if (course.room.isNotBlank()) {
-                add(MetaLine(course.room, if (showDetails) 2 else 1))
+                add(MetaLine(displayRoom(course.room), roomLines, autoFit = true))
             }
             if (showDetails &&
                 courseBlockInfo == CourseBlockInfo.DETAILED &&
                 course.teacher.isNotBlank()
             ) {
-                add(MetaLine(course.teacher, 1))
+                add(MetaLine(course.teacher, 1, autoFit = false))
             }
         }
     }
@@ -427,7 +444,7 @@ private fun CourseBlock(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .padding(start = 5.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+                .padding(start = 3.dp, end = 2.dp, top = 3.dp, bottom = 3.dp),
             verticalArrangement = Arrangement.Top
         ) {
             Text(
@@ -441,22 +458,84 @@ private fun CourseBlock(
                 modifier = Modifier.fillMaxWidth()
             )
             metaLines.forEach { line ->
-                Text(
-                    line.text,
-                    fontSize = metrics.courseRoomSize,
-                    lineHeight = metrics.courseRoomLineHeight,
-                    color = colors.content.copy(alpha = 0.72f),
+                MetaText(
+                    text = line.text,
                     maxLines = line.maxLines,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 1.dp)
+                    autoFit = line.autoFit,
+                    preferredSize = metrics.courseRoomSize,
+                    minSize = 8.sp,
+                    lineHeight = metrics.courseRoomLineHeight,
+                    color = colors.content.copy(alpha = 0.72f)
                 )
             }
         }
     }
 }
 
-/** 课程块里的一行附加信息。maxLines 用来给较长的教室留出两行高度。 */
-private data class MetaLine(val text: String, val maxLines: Int)
+/** 课程块里的一行附加信息。maxLines 给较长的教室留行数，autoFit 允许在放不下时缩小字号。 */
+private data class MetaLine(val text: String, val maxLines: Int, val autoFit: Boolean)
+
+/**
+ * 附加信息文本。教室（autoFit）在给定行数内先按首选字号排版，
+ * 放不下就逐级缩小到 8sp，尽量避免把楼栋楼层省略掉。
+ */
+@Composable
+private fun MetaText(
+    text: String,
+    maxLines: Int,
+    autoFit: Boolean,
+    preferredSize: TextUnit,
+    minSize: TextUnit,
+    lineHeight: TextUnit,
+    color: Color
+) {
+    if (!autoFit) {
+        Text(
+            text,
+            fontSize = preferredSize,
+            lineHeight = lineHeight,
+            color = color,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 1.dp)
+        )
+        return
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 1.dp)
+    ) {
+        val widthPx = with(LocalDensity.current) { maxWidth.toPx() }.toInt()
+        val measurer = rememberTextMeasurer()
+        var chosen = preferredSize
+        var size = preferredSize.value
+        while (size >= minSize.value) {
+            val result = measurer.measure(
+                text = AnnotatedString(text),
+                style = TextStyle(fontSize = size.sp, lineHeight = lineHeight),
+                overflow = TextOverflow.Ellipsis,
+                maxLines = maxLines,
+                constraints = Constraints(maxWidth = widthPx)
+            )
+            if (!result.hasVisualOverflow) {
+                chosen = size.sp
+                break
+            }
+            size -= 0.5f
+        }
+        Text(
+            text = text,
+            fontSize = chosen,
+            lineHeight = lineHeight,
+            color = color,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
 
 /**
  * 同一时段有 N 门课时，等宽并排。
@@ -609,6 +688,23 @@ private fun truncateCourseName(name: String): String {
     val points = name.codePoints().toArray()
     if (points.size <= 8) return name
     return String(points, 0, 8) + "…"
+}
+
+/**
+ * 课程块里的地点只保留「楼栋 + 房间号」：去掉括号备注和后面的功能名，
+ * 例如「2号教学楼C309计算机基础实验室（5）」显示为「2号教学楼C309」。
+ * 详情页与读屏仍使用完整教室名。
+ */
+private fun displayRoom(room: String): String {
+    val stripped = room.replace(Regex("[（(][^）)]*[）)]"), "").trim()
+    if (stripped.length <= 12) return stripped
+    val buildingAndCode = Regex("^(.{0,10}?(?:[A-Za-z]-?)?\\d{3,4})")
+        .find(stripped)
+        ?.groupValues
+        ?.get(1)
+    // 命中「楼栋 + 房间号」时已经是完整可用的地点，不再补省略号；
+    // 命中不了才按字数硬截断。
+    return buildingAndCode ?: (stripped.take(11) + "…")
 }
 
 /**
