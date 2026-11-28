@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -377,14 +378,20 @@ private fun CourseBlock(
     // 简洁只留课程名；标准加教室；详细再含教师。
     // 教室在窄格里最多两行，宁可占高也不省略具体地点。
     // 单节块太矮，任何档位都只显示一行教室，避免把课程名挤没。
-    // 教室可用行数：按块高扣除名称至少两行后计算；
-    // 标准档最多 4 行，详细档要给教师留行，最多 3 行；单节块只给 1 行。
+    // 教室可用行数：先按文字长度估算实际需要几行，再受块高限制。
+    // 估算值偏小会让教室被裁；偏大会挤掉课程名，这里取实际渲染宽度保守估算。
     val roomLineCap = if (courseBlockInfo == CourseBlockInfo.DETAILED) 3 else 4
+    val roomText = displayRoom(course.room)
     val roomLines = if (showDetails) {
-        ((height.value - 6f - metrics.courseNameLineHeight.value * 2f) /
+        val screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
+        val dayWidth = ((screenWidthDp - metrics.timeColumnWidth.value) / 7f)
+            .coerceAtLeast(24f)
+        val textWidth = (dayWidth - 11f).coerceAtLeast(16f)
+        val estimated = estimateTextLines(roomText, textWidth, metrics.courseRoomSize.value)
+        val byHeight = ((height.value - 6f - metrics.courseNameLineHeight.value * 2f) /
             metrics.courseRoomLineHeight.value)
             .toInt()
-            .coerceIn(1, roomLineCap)
+        estimated.coerceAtMost(byHeight).coerceIn(1, roomLineCap)
     } else {
         1
     }
@@ -392,7 +399,7 @@ private fun CourseBlock(
         highFontScale || courseBlockInfo == CourseBlockInfo.COMPACT -> emptyList()
         else -> buildList {
             if (course.room.isNotBlank()) {
-                add(MetaLine(displayRoom(course.room), roomLines, autoFit = true))
+                add(MetaLine(roomText, roomLines, autoFit = true))
             }
             if (showDetails &&
                 courseBlockInfo == CourseBlockInfo.DETAILED &&
@@ -405,10 +412,10 @@ private fun CourseBlock(
     val metaHeight =
         (metrics.courseRoomLineHeight.value * metaLines.sumOf { it.maxLines }).dp
     val nameHeight = (height - metaHeight - 8.dp).coerceAtLeast(20.dp)
-    // 名称统一字号，最多 8 个字；剩余高度按行数取整，至少一行。
+    // 名称统一字号，最多 8 个字；行数按剩余高度取整，至少一行。
     val nameMaxLines = (nameHeight.value / metrics.courseNameLineHeight.value)
         .toInt()
-        .coerceIn(1, 3)
+        .coerceIn(1, 4)
 
     Row(
         modifier = Modifier
@@ -688,6 +695,26 @@ private fun truncateCourseName(name: String): String {
     val points = name.codePoints().toArray()
     if (points.size <= 8) return name
     return String(points, 0, 8) + "…"
+}
+
+/**
+ * 粗略估算文本在给定宽度下占几行：中文按一个字号宽，ASCII 按 0.56 个字号宽。
+ * 只用于给教室预留高度，宁多勿少由调用方再受块高约束。
+ */
+private fun estimateTextLines(text: String, widthDp: Float, fontSp: Float): Int {
+    if (widthDp <= 0f) return 1
+    var lines = 1
+    var used = 0f
+    for (ch in text) {
+        val w = if (ch.code < 128) fontSp * 0.56f else fontSp
+        if (used + w > widthDp) {
+            lines++
+            used = w
+        } else {
+            used += w
+        }
+    }
+    return lines
 }
 
 /**
