@@ -16,6 +16,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,10 +51,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhike.schedule.data.BgConfig
@@ -155,7 +161,7 @@ fun WeekGrid(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                "节",
+                                "时间",
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -203,22 +209,28 @@ fun WeekGrid(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
-                                    Text(
-                                        "$node",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
                                     if (slot != null && metrics.showTimeRange) {
                                         Text(
                                             slot.startTime,
                                             fontSize = 8.5.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                         Text(
                                             slot.endTime,
                                             fontSize = 8.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    } else {
+                                        Text(
+                                            "$node",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -357,11 +369,23 @@ private fun CourseBlock(
     )
     val highFontScale = LocalDensity.current.fontScale >= 1.4f
     val showDetails = !highFontScale && height.value >= metrics.rowHeight.value * 1.6f
-    val nameLines = when {
-        highFontScale && height.value >= metrics.rowHeight.value * 1.6f -> 3
-        highFontScale -> 1
-        else -> 2
+    val keepNameFocused = course.name.length > 9
+    val metaLines = when {
+        highFontScale -> emptyList()
+        !showDetails -> listOfNotNull(course.room.takeIf { it.isNotBlank() })
+        keepNameFocused -> listOfNotNull(
+            course.room.takeIf { it.isNotBlank() },
+            compactWeekLabel(course)
+        )
+        else -> buildList {
+            if (course.room.isNotBlank()) add(course.room)
+            if (course.teacher.isNotBlank()) add(course.teacher)
+            add(compactWeekLabel(course))
+        }
     }
+    val metaHeight = (metrics.courseRoomLineHeight.value * metaLines.size).dp
+    val nameHeight = (height - metaHeight - 8.dp).coerceAtLeast(20.dp)
+    val nameMaxLines = if (height.value >= metrics.rowHeight.value * 1.6f) 6 else 2
 
     Row(
         modifier = Modifier
@@ -397,51 +421,25 @@ private fun CourseBlock(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .padding(start = 5.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            verticalArrangement = Arrangement.Center
+                .padding(start = 5.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+            verticalArrangement = Arrangement.Top
         ) {
-            Text(
-                course.name,
-                fontSize = metrics.courseNameSize,
-                lineHeight = metrics.courseNameLineHeight,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.content,
-                maxLines = nameLines,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (showDetails) {
-                if (course.room.isNotBlank()) {
-                    Text(
-                        course.room,
-                        fontSize = metrics.courseRoomSize,
-                        lineHeight = metrics.courseRoomLineHeight,
-                        color = colors.content.copy(alpha = 0.80f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
-                if (course.teacher.isNotBlank()) {
-                    Text(
-                        course.teacher,
-                        fontSize = metrics.courseRoomSize,
-                        lineHeight = metrics.courseRoomLineHeight,
-                        color = colors.content.copy(alpha = 0.72f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Text(
-                    compactWeekLabel(course),
-                    fontSize = metrics.courseRoomSize,
-                    lineHeight = metrics.courseRoomLineHeight,
-                    color = colors.content.copy(alpha = 0.60f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(nameHeight)
+            ) {
+                AutoSizeCourseName(
+                    text = course.name,
+                    preferredSize = metrics.courseNameSize,
+                    minSize = 9.sp,
+                    maxLines = nameMaxLines,
+                    color = colors.content
                 )
-            } else if (!highFontScale && course.room.isNotBlank()) {
+            }
+            metaLines.forEach { line ->
                 Text(
-                    course.room,
+                    line,
                     fontSize = metrics.courseRoomSize,
                     lineHeight = metrics.courseRoomLineHeight,
                     color = colors.content.copy(alpha = 0.72f),
@@ -451,6 +449,60 @@ private fun CourseBlock(
                 )
             }
         }
+    }
+}
+
+/**
+ * 自适应课程名：在给定宽高内从首选字号逐级缩小，尽量把完整名称塞进块里。
+ * 只有缩到 9sp 仍放不下时才使用省略号。
+ */
+@Composable
+private fun AutoSizeCourseName(
+    text: String,
+    preferredSize: TextUnit,
+    minSize: TextUnit,
+    maxLines: Int,
+    color: Color
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val widthPx = with(density) { maxWidth.toPx() }.toInt()
+        val heightPx = with(density) { maxHeight.toPx() }.toInt()
+        val measurer = rememberTextMeasurer()
+        var chosen = minSize
+        var size = preferredSize.value
+
+        while (size >= minSize.value) {
+            val lineHeight = (size * 1.16f).sp
+            val style = TextStyle(
+                fontSize = size.sp,
+                lineHeight = lineHeight,
+                fontWeight = FontWeight.SemiBold
+            )
+            val result = measurer.measure(
+                text = AnnotatedString(text),
+                style = style,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = maxLines,
+                constraints = Constraints(maxWidth = widthPx)
+            )
+            if (!result.hasVisualOverflow && result.size.height <= heightPx) {
+                chosen = size.sp
+                break
+            }
+            size -= 0.5f
+        }
+
+        Text(
+            text = text,
+            fontSize = chosen,
+            lineHeight = (chosen.value * 1.16f).sp,
+            fontWeight = FontWeight.SemiBold,
+            color = color,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

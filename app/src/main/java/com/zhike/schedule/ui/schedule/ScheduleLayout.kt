@@ -40,7 +40,7 @@ fun gridMetrics(style: CourseStyle, density: ScheduleDensity): GridMetrics {
     val base = when (style) {
         CourseStyle.SOLID -> GridMetrics(
             rowHeight = 50.dp,
-            timeColumnWidth = 40.dp,
+            timeColumnWidth = 46.dp,
             courseNameSize = 12.sp,
             courseNameLineHeight = 14.sp,
             courseRoomSize = 9.5.sp,
@@ -49,7 +49,7 @@ fun gridMetrics(style: CourseStyle, density: ScheduleDensity): GridMetrics {
 
         CourseStyle.SOFT -> GridMetrics(
             rowHeight = 48.dp,
-            timeColumnWidth = 42.dp,
+            timeColumnWidth = 46.dp,
             courseNameSize = 11.5.sp,
             courseNameLineHeight = 13.5.sp,
             courseRoomSize = 9.5.sp,

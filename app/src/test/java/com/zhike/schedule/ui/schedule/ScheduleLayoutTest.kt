@@ -135,9 +135,9 @@ class ScheduleLayoutTest {
         val soft = gridMetrics(CourseStyle.SOFT, ScheduleDensity.STANDARD)
 
         assertEquals(50.dp, solid.rowHeight)
-        assertEquals(40.dp, solid.timeColumnWidth)
+        assertEquals(46.dp, solid.timeColumnWidth)
         assertEquals(48.dp, soft.rowHeight)
-        assertEquals(42.dp, soft.timeColumnWidth)
+        assertEquals(46.dp, soft.timeColumnWidth)
     }
 
     @Test
