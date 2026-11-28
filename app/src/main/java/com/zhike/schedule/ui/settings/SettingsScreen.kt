@@ -1,7 +1,5 @@
 package com.zhike.schedule.ui.settings
 
-import android.content.Context
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -31,6 +29,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -62,14 +61,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhike.schedule.data.BgConfig
+import com.zhike.schedule.data.CourseStyle
+import com.zhike.schedule.data.ScheduleDensity
+import com.zhike.schedule.data.UiPrefs
+import com.zhike.schedule.ui.common.SegmentedControl
+import com.zhike.schedule.ui.common.displayNameSafely
+import com.zhike.schedule.ui.common.readBytesFromSafely
+import com.zhike.schedule.ui.common.writeTextToSafely
 import com.zhike.schedule.ui.legal.PrivacyConsent
 import com.zhike.schedule.ui.schedule.ScheduleViewModel
 import com.zhike.schedule.ui.theme.ThemeController
 import com.zhike.schedule.ui.theme.ThemeMode
 import com.zhike.schedule.ui.theme.appDarkTheme
+import com.zhike.schedule.widget.WidgetRefreshResult
 import com.zhike.schedule.widget.WidgetRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 设置页。设置按「这张课表」分组：学期、作息、背景都跟着当前课表走，
@@ -79,32 +87,28 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(
     viewModel: ScheduleViewModel,
     onBack: () -> Unit,
-    onOpenBrowser: () -> Unit
+    onOpenBrowser: () -> Unit,
+    showBack: Boolean = true
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
 
     val config by viewModel.config.collectAsState()
     val timetable by viewModel.activeTimetable.collectAsState()
     val timeSlots by viewModel.timeSlots.collectAsState()
     val courses by viewModel.courses.collectAsState()
     val bgConfig by viewModel.bgConfig.collectAsState()
-    val message by viewModel.message.collectAsState()
 
     var semesterEditorVisible by remember { mutableStateOf(false) }
     var timeSlotEditorVisible by remember { mutableStateOf(false) }
     var bgDialogVisible by remember { mutableStateOf(false) }
+    var widgetRefreshing by remember { mutableStateOf(false) }
+    var widgetReport by remember { mutableStateOf<List<WidgetRefreshResult>?>(null) }
     // ThemeController.mode 是 Compose 状态：读它 → 保存后本页与全局同时重组
     val themeMode by ThemeController.mode
+    var courseStyle by remember { mutableStateOf(UiPrefs.courseStyle(context)) }
+    var scheduleDensity by remember { mutableStateOf(UiPrefs.scheduleDensity(context)) }
     val maxNode = maxOf(timeSlots.size, courses.maxOfOrNull { it.endNode } ?: 0, 1)
-
-    LaunchedEffect(message) {
-        message?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.consumeMessage()
-        }
-    }
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -143,8 +147,7 @@ fun SettingsScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -159,8 +162,12 @@ fun SettingsScreen(
                     .padding(start = 4.dp, end = 8.dp, top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                if (showBack) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                } else {
+                    Spacer(Modifier.size(12.dp))
                 }
                 Text("设置", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -204,16 +211,9 @@ fun SettingsScreen(
                 SettingsRow(Icons.AutoMirrored.Filled.List, "每节课时间", "${timeSlots.size} 节已配置") {
                     timeSlotEditorVisible = true
                 }
-                SettingsRow(
-                    Icons.Default.Create,
-                    "课表背景",
-                    if (bgConfig.hasImage) "蒙层 ${(bgConfig.mask * 100).toInt()}%" else "未设置"
-                ) {
-                    bgDialogVisible = true
-                }
             }
 
-            SectionTitle("课程数据")
+            SectionTitle("数据")
             SectionCard {
                 SettingsRow(Icons.Default.Search, "从教务网站导入", "内置浏览器 · 正方教务") {
                     onOpenBrowser()
@@ -224,10 +224,76 @@ fun SettingsScreen(
                 SettingsRow(Icons.AutoMirrored.Filled.Send, "导出课表文件", "备份为 JSON") {
                     exportLauncher.launch("执课-课表备份.json")
                 }
+                SettingsRow(
+                    Icons.Default.Refresh,
+                    "更新桌面小组件",
+                    if (widgetRefreshing) "正在重建…" else "强制重建并重新下发"
+                ) {
+                    if (!widgetRefreshing) {
+                        widgetRefreshing = true
+                        scope.launch {
+                            widgetReport = withContext(Dispatchers.IO) {
+                                WidgetRegistry.refreshAllForcedWithReport(context)
+                            }
+                            widgetRefreshing = false
+                        }
+                    }
+                }
             }
 
             SectionTitle("外观")
             SectionCard {
+                SettingsRow(
+                    Icons.Default.Create,
+                    "课表背景",
+                    if (bgConfig.hasImage) "蒙层 ${(bgConfig.mask * 100).toInt()}%" else "未设置"
+                ) {
+                    bgDialogVisible = true
+                }
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Text(
+                        "课程样式",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        "实色更满；紧凑半透明更轻",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SegmentedControl(
+                        options = listOf("实色填充", "紧凑半透明"),
+                        selectedIndex = if (courseStyle == CourseStyle.SOLID) 0 else 1,
+                        onSelect = { index ->
+                            val next = if (index == 0) CourseStyle.SOLID else CourseStyle.SOFT
+                            courseStyle = next
+                            UiPrefs.saveCourseStyle(context, next)
+                        }
+                    )
+                }
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Text(
+                        "课表密度",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        "只影响网格行高与字号，不改课程数据",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SegmentedControl(
+                        options = ScheduleDensity.entries.map { it.label },
+                        selectedIndex = scheduleDensity.ordinal,
+                        onSelect = { index ->
+                            val next = ScheduleDensity.entries[index]
+                            scheduleDensity = next
+                            UiPrefs.saveScheduleDensity(context, next)
+                        }
+                    )
+                }
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                     Text(
                         "主题模式",
@@ -341,6 +407,62 @@ fun SettingsScreen(
             }
         )
     }
+
+    if (widgetReport != null) {
+        val report = widgetReport.orEmpty()
+        AlertDialog(
+            onDismissRequest = { widgetReport = null },
+            title = { Text("桌面小组件更新结果") },
+            text = {
+                Column {
+                    report.forEach { result ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 5.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(result.widget, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                when {
+                                    !result.placed -> "未放置"
+                                    result.ok -> "✓ 已重建"
+                                    else -> "✗ 失败"
+                                },
+                                color = when {
+                                    !result.placed -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    result.ok -> Color(0xFF1D9E75)
+                                    else -> MaterialTheme.colorScheme.error
+                                },
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                        result.error?.let { err ->
+                            Text(
+                                "原因：$err",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
+                        }
+                    }
+                    if (report.all { it.ok }) {
+                        Text(
+                            "已强制重建并重新下发（列表由系统异步重新加载）。若 1～2 秒后桌面画面仍未变，" +
+                                "问题就在桌面一侧 —— 启动器缓存了旧画面，或组件实例本身已失效：" +
+                                "把组件删掉重新添加一次即可恢复。",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { widgetReport = null }) { Text("好") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -414,20 +536,4 @@ private fun SettingsRow(
         )
     }
 }
-
-internal fun readBytesFromSafely(context: Context, uri: Uri): ByteArray? = runCatching {
-    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-}.getOrNull()
-
-internal fun writeTextToSafely(context: Context, uri: Uri, text: String): Boolean = runCatching {
-    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
-    true
-}.getOrDefault(false)
-
-internal fun displayNameSafely(context: Context, uri: Uri): String = runCatching {
-    context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-        val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-        if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
-    }
-}.getOrNull() ?: uri.lastPathSegment.orEmpty()
 

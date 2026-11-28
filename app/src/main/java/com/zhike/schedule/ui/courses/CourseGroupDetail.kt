@@ -1,4 +1,4 @@
-package com.zhike.schedule.ui.manage
+package com.zhike.schedule.ui.courses
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,14 +29,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +51,7 @@ import com.zhike.schedule.data.CourseEntity
 import com.zhike.schedule.data.WEEK_TYPE_ALL
 import com.zhike.schedule.data.WEEK_TYPE_EVEN
 import com.zhike.schedule.data.WEEK_TYPE_ODD
+import com.zhike.schedule.ui.common.EmptyState
 import com.zhike.schedule.ui.common.NumberField
 import com.zhike.schedule.ui.schedule.COURSE_PALETTE
 import com.zhike.schedule.ui.schedule.MAX_WEEK
@@ -64,165 +60,62 @@ import com.zhike.schedule.ui.schedule.ScheduleViewModel
 private val WEEKDAY_LABELS = listOf("一", "二", "三", "四", "五", "六", "日")
 
 /**
- * 「已添加课程」统一管理页。
+ * 课程聚合详情：同一门课的所有分节在这里统一管理。
  *
- * 同一门课（按课程名聚合）往往拆在好几个时间段里，单节课的编辑器改起来要重复 N 次。
- * 这里按课程聚合：点开一门课 → 勾选要改的分节（不勾 = 应用到全部）→
- * 统一改名 / 换色 / 改时间 / 批量删除，一次搞定。
+ * 由课程页进入，返回时回到课程列表；改名/删除后通过回调同步外层状态。
  */
 @Composable
-fun CourseManageScreen(
+fun CourseGroupDetail(
     viewModel: ScheduleViewModel,
-    onBack: () -> Unit
+    name: String,
+    onBack: () -> Unit,
+    onRenamed: (String) -> Unit,
+    onDeleted: () -> Unit
 ) {
     val courses by viewModel.courses.collectAsState()
-    val message by viewModel.message.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
-
-    // null = 课程列表；非 null = 进入该课程的分节详情
-    var openCourseName by remember { mutableStateOf<String?>(null) }
-    var selectedIds by remember { mutableStateOf(setOf<Long>()) }
-
-    LaunchedEffect(message) {
-        message?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.consumeMessage()
-        }
-    }
-
-    val groups = remember(courses) {
+    val sections = remember(courses, name) {
         courses
-            .groupBy { it.name }
-            .map { (name, sections) ->
-                name to sections.sortedWith(compareBy({ it.dayOfWeek }, { it.startNode }))
-            }
-            .sortedWith(compareBy({ it.second.firstOrNull()?.dayOfWeek ?: 9 }, { it.first }))
+            .filter { it.name == name }
+            .sortedWith(compareBy({ it.dayOfWeek }, { it.startNode }))
     }
+    var selectedIds by remember(name) { mutableStateOf(setOf<Long>()) }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
-    ) { innerPadding ->
-        Column(
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 8.dp, top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(start = 4.dp, end = 8.dp, top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = {
-                    if (openCourseName != null) {
-                        openCourseName = null
-                        selectedIds = emptySet()
-                    } else {
-                        onBack()
-                    }
-                }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                }
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+            }
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    openCourseName ?: "已添加课程",
-                    fontSize = 17.sp,
+                    name,
+                    fontSize = 19.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "${sections.size} 节 · 点开可以统一修改",
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
 
-            val openName = openCourseName
-            if (openName == null) {
-                // ---------- 课程列表 ----------
-                if (groups.isEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = 120.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            "还没有课程",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            "回到课表主页添加，或从教务导入",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            modifier = Modifier.padding(top = 6.dp)
-                        )
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 14.dp)
-                    ) {
-                        Text(
-                            "同一门课的分节在这里聚合，点开可以统一修改。",
-                            fontSize = 11.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 6.dp, bottom = 10.dp)
-                        )
-                        groups.forEach { (name, sections) ->
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 8.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable {
-                                        openCourseName = name
-                                        selectedIds = emptySet()
-                                    }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(12.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(sections.first().colorArgb))
-                                    )
-                                    Text(
-                                        name,
-                                        fontSize = 14.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(start = 12.dp)
-                                    )
-                                    Text(
-                                        "${sections.size} 节",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.padding(bottom = 40.dp))
-                    }
-                }
-            } else {
-                // ---------- 分节详情 ----------
-                val sections = courses
-                    .filter { it.name == openName }
-                    .sortedWith(compareBy({ it.dayOfWeek }, { it.startNode }))
+        if (sections.isEmpty()) {
+            EmptyState(
+                title = "课程已不存在",
+                subtitle = "可能已经在其他页面删除，返回课程列表看看。"
+            )
+        } else {
+            Box(modifier = Modifier.weight(1f)) {
                 CourseSectionList(
                     viewModel = viewModel,
-                    name = openName,
+                    name = name,
                     sections = sections,
                     selectedIds = selectedIds,
                     onToggle = { id ->
@@ -230,12 +123,12 @@ fun CourseManageScreen(
                     },
                     onSelectAll = { ids -> selectedIds = ids },
                     onRenamed = { newName ->
-                        openCourseName = newName
                         selectedIds = emptySet()
+                        onRenamed(newName)
                     },
                     onDeleted = {
-                        openCourseName = null
                         selectedIds = emptySet()
+                        onDeleted()
                     }
                 )
             }

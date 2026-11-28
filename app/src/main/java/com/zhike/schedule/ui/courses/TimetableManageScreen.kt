@@ -1,4 +1,4 @@
-package com.zhike.schedule.ui.manage
+package com.zhike.schedule.ui.courses
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.background
@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
@@ -65,32 +64,21 @@ import java.util.Calendar
  * 删除有二次确认，且正在使用的课表不给删 —— 防手滑是第一原则。
  */
 @Composable
-fun ManageScreen(
+fun TimetableManageScreen(
     viewModel: ScheduleViewModel,
-    onBack: () -> Unit,
-    onOpenCourses: () -> Unit
+    onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val snackbarHostState = remember { SnackbarHostState() }
 
     val timetables by viewModel.timetables.collectAsState()
     val activeId by viewModel.activeId.collectAsState()
-    val message by viewModel.message.collectAsState()
 
     var createVisible by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<TimetableEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<TimetableEntity?>(null) }
 
-    LaunchedEffect(message) {
-        message?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.consumeMessage()
-        }
-    }
-
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -109,13 +97,6 @@ fun ManageScreen(
                 }
                 Text("课表管理", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(modifier = Modifier.weight(1f))
-                // v0.4：已添加课程（按课程名聚合做统一修改）
-                IconButton(onClick = onOpenCourses) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.List,
-                        contentDescription = "已添加课程"
-                    )
-                }
                 IconButton(onClick = { createVisible = true }) {
                     Icon(Icons.Default.Add, contentDescription = "新建课表")
                 }

@@ -20,9 +20,12 @@ import com.zhike.schedule.importer.ParsedCourse
 import com.zhike.schedule.widget.WidgetRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -59,6 +62,18 @@ data class ImportPreview(
     val maxWeek: Int get() = courses.maxOfOrNull { it.endWeek } ?: 1
     val distinctCourseCount: Int get() = courses.map { it.name }.distinct().size
 }
+
+/**
+ * 一次性 UI 提示。
+ *
+ * 用 SharedFlow 而不是 StateFlow：提示只该弹一次，旋转屏幕或切换 Tab
+ * 不应该让它重放。需要「撤销」时由 [onAction] 带上回调。
+ */
+data class UiEvent(
+    val text: String,
+    val actionLabel: String? = null,
+    val onAction: (() -> Unit)? = null
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
@@ -107,8 +122,12 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     private val _week = MutableStateFlow(1)
     val week: StateFlow<Int> = _week.asStateFlow()
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 16)
+    val events: SharedFlow<UiEvent> = _events.asSharedFlow()
+
+    private fun emit(text: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+        _events.tryEmit(UiEvent(text, actionLabel, onAction))
+    }
 
     private val _importPreview = MutableStateFlow<ImportPreview?>(null)
     val importPreview: StateFlow<ImportPreview?> = _importPreview.asStateFlow()
@@ -187,7 +206,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             config = safe
         )
         switchTimetable(id)
-        _message.value = "已创建「${name.trim().ifBlank { safe.termName }}」"
+        emit("已创建「${name.trim().ifBlank { safe.termName }}」")
     }
 
     fun renameTimetable(id: Long, name: String) = viewModelScope.launch {
@@ -201,12 +220,12 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
     /** 删除课表。正在使用的课表拒绝删除 —— 界面层会先置灰，这里兜底 */
     fun deleteTimetable(id: Long) = viewModelScope.launch {
         if (id == _activeId.value) {
-            _message.value = "正在使用的课表不能删除，请先切换到别的课表"
+            emit("正在使用的课表不能删除，请先切换到别的课表")
             return@launch
         }
         val timetable = repository.timetable(id) ?: return@launch
         repository.deleteTimetable(id)
-        _message.value = "已删除「${timetable.name}」"
+        emit("已删除「${timetable.name}」")
     }
 
     // ------------------------------------------------------------------
@@ -240,7 +259,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         )
         _week.update { it.coerceIn(1, safe.totalWeeks) }
         refreshWidgets()
-        _message.value = "学期设置已保存"
+        emit("学期设置已保存")
     }
 
     fun save(course: CourseEntity) = viewModelScope.launch {
@@ -252,17 +271,41 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         }
         repository.upsert(owned)
         refreshWidgets()
-        _message.value = if (course.id == 0L) {
-            "已添加「${course.name}」"
-        } else {
-            "已更新「${course.name}」"
-        }
+        emit(
+            if (course.id == 0L) {
+                "已添加「${course.name}」"
+            } else {
+                "已更新「${course.name}」"
+            }
+        )
     }
 
     fun delete(course: CourseEntity) = viewModelScope.launch {
         repository.delete(course)
         refreshWidgets()
-        _message.value = "已删除「${course.name}」"
+        emit("已删除「${course.name}」")
+    }
+
+    /**
+     * 删除单门课，并给一次撤销机会。
+     *
+     * 撤销时用 id=0 重新插入，让 Room 重新分配主键；课程内容、颜色、
+     * 所属课表全部原样保留，所以撤销后看起来和删除前一致。
+     */
+    fun deleteWithUndo(course: CourseEntity) = viewModelScope.launch {
+        repository.delete(course)
+        refreshWidgets()
+        emit(
+            text = "已删除「${course.name}」",
+            actionLabel = "撤销",
+            onAction = {
+                viewModelScope.launch {
+                    repository.upsert(course.copy(id = 0L))
+                    refreshWidgets()
+                    emit("已恢复「${course.name}」")
+                }
+            }
+        )
     }
 
     // ------------------------------------------------------------------
@@ -274,7 +317,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         if (ids.isEmpty()) return@launch
         repository.deleteCoursesByIds(ids)
         refreshWidgets()
-        _message.value = "已删除 ${ids.size} 节课程"
+        emit("已删除 ${ids.size} 节课程")
     }
 
     /**
@@ -289,14 +332,14 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         if (targets.isEmpty()) return@launch
         repository.updateCourses(targets, transform)
         refreshWidgets()
-        _message.value = "已${label} ${targets.size} 节课程"
+        emit("已${label} ${targets.size} 节课程")
     }
 
     /** 保存作息设置。界面已做过校验，这里再兜一层，避免脏数据落库 */
     fun saveTimeSlots(slots: List<TimeSlotEntity>) = viewModelScope.launch {
         val blocking = TimeSlotEntity.inspect(slots).filter { it.blocking }
         if (blocking.isNotEmpty()) {
-            _message.value = blocking.first().message
+            emit(blocking.first().message)
             return@launch
         }
         val id = _activeId.value
@@ -304,7 +347,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
         repository.saveTimeSlots(id, slots)
         // 上下课时间变了，小组件的「下一节 / 已上过」判断也跟着变
         refreshWidgets()
-        _message.value = "已保存 ${slots.size} 节课的时间"
+        emit("已保存 ${slots.size} 节课的时间")
     }
 
     /** 导出当前课表为文本，由界面负责写到用户选择的位置 */
@@ -327,7 +370,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun openFile(fileName: String, bytes: ByteArray) = viewModelScope.launch {
         if (bytes.isEmpty()) {
-            _message.value = "文件是空的"
+            emit("文件是空的")
             return@launch
         }
 
@@ -352,7 +395,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun importHtmlFromBrowser(html: String) {
         if (html.isBlank()) {
-            _message.value = "页面内容是空的"
+            emit("页面内容是空的")
             return
         }
         viewModelScope.launch { showHtmlPreview("教务页面", "浏览器", html, emptyList()) }
@@ -378,9 +421,9 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
 
-            is ParseOutcome.Unsupported -> _message.value = outcome.hint
+            is ParseOutcome.Unsupported -> emit(outcome.hint)
 
-            is ParseOutcome.Failure -> _message.value = outcome.reason
+            is ParseOutcome.Failure -> emit(outcome.reason)
         }
     }
 
@@ -435,7 +478,7 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (nextTotal != current.totalWeeks) append("，总周数已放宽到 $nextTotal 周")
         }
-        _message.value = "已$action ${entities.size} 条课程记录（${preview.distinctCourseCount} 门课）$extra"
+        emit("已$action ${entities.size} 条课程记录（${preview.distinctCourseCount} 门课）$extra")
     }
 
     fun dismissImportPreview() {
@@ -449,22 +492,16 @@ class ScheduleViewModel(app: Application) : AndroidViewModel(app) {
             is ScheduleCodec.ImportResult.Success -> {
                 repository.replaceAll(id, result.snapshot)
                 refreshWidgets()
-                _message.value = "已导入 ${result.snapshot.courses.size} 门课程（${result.source}）"
+                emit("已导入 ${result.snapshot.courses.size} 门课程（${result.source}）")
             }
 
             is ScheduleCodec.ImportResult.Failure -> {
-                _message.value = result.reason
+                emit(result.reason)
             }
         }
     }
 
-    fun notify(text: String) {
-        _message.value = text
-    }
-
-    fun consumeMessage() {
-        _message.value = null
-    }
+    fun notify(text: String) = emit(text)
 
     /**
      * 给导入的课程分配颜色。

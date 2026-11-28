@@ -27,8 +27,8 @@ android {
         // versionCode = 主版本*100 + 次版本*10 + 修订号（1.0.0→100，1.0.1→101，1.1.0→110，2.0.0→200）
         // versionName：0.x 为内测；1.x 为正式版，重大更新才升 2.x
         // 每次发版都要在 CHANGELOG.md 顶部补一条，记录改了什么是给用户看的，不是给自己看的
-        versionCode = 101
-        versionName = "1.0.1"
+        versionCode = 110
+        versionName = "1.1.0"
 
         vectorDrawables { useSupportLibrary = true }
     }

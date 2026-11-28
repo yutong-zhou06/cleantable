@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>课表样式三选一</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 20px 42px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #0E1015; color: #E9ECF2;
+    --bg: #0E1015; --surface: #171A21; --text: #E9ECF2; --muted: #98A1B0;
+    --line: rgba(255,255,255,.07); --primary: #6B8AFF; --on-primary: #0B1430;
+  }
+  body.light {
+    background: #F5F6F9; color: #171A21;
+    --bg: #F5F6F9; --surface: #FFFFFF; --text: #171A21; --muted: #5C6472;
+    --line: rgba(23,26,33,.08); --primary: #4C6FFF; --on-primary: #FFFFFF;
+  }
+  .top { max-width: 1000px; margin: 0 auto 20px; display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+  h1 { margin: 0 0 5px; font-size: 20px; }
+  .top p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
+  button {
+    border: 1px solid var(--line); background: var(--surface); color: var(--text);
+    border-radius: 99px; padding: 8px 14px; font-size: 12px; cursor: pointer;
+  }
+  .row { max-width: 1000px; margin: 0 auto; display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+  .card { width: 300px; }
+  .title { display: flex; align-items: center; gap: 7px; margin-bottom: 3px; }
+  .badge {
+    width: 20px; height: 20px; border-radius: 6px; background: var(--primary); color: var(--on-primary);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
+  }
+  .title h2 { margin: 0; font-size: 15px; }
+  .rec { font-size: 10px; color: var(--primary); border: 1px solid var(--primary); border-radius: 99px; padding: 1px 6px; }
+  .desc { margin: 0 0 9px; font-size: 11px; color: var(--muted); line-height: 1.5; min-height: 33px; }
+
+  .mini {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 10px;
+    display: grid;
+    grid-template-columns: var(--timew) repeat(5, 1fr);
+    grid-template-rows: 16px repeat(6, var(--row));
+    gap: 2px;
+  }
+  .h { font-size: 6.5px; color: var(--muted); text-align: center; align-self: center; }
+  .h.today { color: var(--primary); font-weight: 700; }
+  .t { font-size: 6.5px; color: var(--muted); text-align: right; padding-right: 2px; }
+  .course {
+    border-radius: var(--radius);
+    background: hsl(var(--h) var(--cs) var(--cl) / var(--ca));
+    color: hsl(var(--h) var(--ts) var(--tl));
+    border-left: 3px solid hsl(var(--h) var(--as) var(--al));
+    padding: 3px;
+    overflow: hidden;
+    font-size: var(--name);
+    line-height: 1.15;
+    font-weight: 600;
+  }
+  .course small { display: block; font-size: var(--room); font-weight: 400; opacity: .75; margin-top: 1px; }
+  .split { display: flex; gap: 2px; }
+  .split .course { flex: 1; padding: 3px 2px; font-size: calc(var(--name) - .5px); }
+
+  .specs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .specs span {
+    font-size: 9.5px; color: var(--muted); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 99px; padding: 3px 7px;
+  }
+  .dots { display: flex; gap: 4px; margin-top: 7px; }
+  .dot { width: 14px; height: 14px; border-radius: 4px; }
+  .note { max-width: 900px; margin: 22px auto 0; font-size: 11px; color: var(--muted); line-height: 1.7; }
+
+  /* A：保留现状色相，提高对比度 */
+  .card[data-v="a"] {
+    --row: 42px; --timew: 32px; --radius: 8px; --name: 9.5px; --room: 8px;
+    --cs: 62%; --cl: 55%; --ca: .22; --ts: 70%; --tl: 86%; --as: 60%; --al: 66%;
+  }
+  body.light .card[data-v="a"] {
+    --cs: 68%; --cl: 53%; --ca: .14; --ts: 52%; --tl: 26%; --as: 66%; --al: 52%;
+  }
+  /* B：莫兰迪 */
+  .card[data-v="b"] {
+    --row: 46px; --timew: 35px; --radius: 11px; --name: 10.5px; --room: 8.5px;
+    --cs: 34%; --cl: 55%; --ca: .30; --ts: 32%; --tl: 86%; --as: 38%; --al: 58%;
+  }
+  body.light .card[data-v="b"] {
+    --cs: 38%; --cl: 60%; --ca: .17; --ts: 36%; --tl: 30%; --as: 40%; --al: 50%;
+  }
+  /* C：高对比 */
+  .card[data-v="c"] {
+    --row: 48px; --timew: 31px; --radius: 7px; --name: 10.5px; --room: 8.5px;
+    --cs: 75%; --cl: 50%; --ca: .36; --ts: 85%; --tl: 93%; --as: 80%; --al: 65%;
+  }
+  body.light .card[data-v="c"] {
+    --cs: 80%; --cl: 55%; --ca: .16; --ts: 70%; --tl: 24%; --as: 75%; --al: 48%;
+  }
+</style>
+</head>
+<body>
+<div class="top">
+  <div>
+    <h1>课表样式三选一</h1>
+    <p>只看课程底色、字号和格子尺寸；色相仍由课程颜色决定，这里只改饱和度、明度和透明度。</p>
+  </div>
+  <button id="toggle">切换浅色</button>
+</div>
+
+<div class="row">
+  <!-- A -->
+  <section class="card" data-v="a">
+    <div class="title"><span class="badge">A</span><h2>精修现状</h2></div>
+    <p class="desc">保留现在的蓝紫色相，只提高课程块对比度、字号和行高，改动最小。</p>
+    <div class="mini">
+      <div class="h"></div><div class="h">一</div><div class="h">二</div><div class="h">三</div><div class="h">四</div><div class="h today">五</div>
+      <div class="t">1</div>
+      <div class="course" style="--h:222; grid-column:2; grid-row:2 / span 2">高等数学<small>A101</small></div>
+      <div class="course" style="--h:222; grid-column:4; grid-row:2 / span 2">高等数学<small>A101</small></div>
+      <div class="course" style="--h:20; grid-column:5; grid-row:2 / span 2">操作系统<small>D401</small></div>
+      <div class="split" style="grid-column:6; grid-row:2 / span 3">
+        <div class="course" style="--h:156">数据结构</div>
+        <div class="course" style="--h:28">程序设计</div>
+      </div>
+      <div class="t">2</div>
+      <div class="t">3</div>
+      <div class="course" style="--h:156; grid-column:3; grid-row:4 / span 2">数据结构<small>C305</small></div>
+      <div class="course" style="--h:353; grid-column:5; grid-row:4 / span 2">大学英语<small>B203</small></div>
+      <div class="t">4</div>
+      <div class="t">5</div>
+      <div class="course" style="--h:353; grid-column:2; grid-row:6 / span 2">大学英语<small>B203</small></div>
+      <div class="course" style="--h:186; grid-column:4; grid-row:6 / span 2">线性代数<small>A102</small></div>
+      <div class="course" style="--h:42; grid-column:6; grid-row:6 / span 2">毛概<small>F102</small></div>
+      <div class="t">6</div>
+    </div>
+    <div class="specs"><span>行高 58dp</span><span>时间列 48dp</span><span>课程名 10.5sp</span><span>教室 9sp</span><span>圆角 9dp</span></div>
+    <div class="dots">
+      <span class="dot" style="background:hsl(222 62% 55%)"></span><span class="dot" style="background:hsl(156 62% 55%)"></span>
+      <span class="dot" style="background:hsl(28 62% 55%)"></span><span class="dot" style="background:hsl(353 62% 55%)"></span>
+      <span class="dot" style="background:hsl(186 62% 55%)"></span><span class="dot" style="background:hsl(42 62% 55%)"></span>
+    </div>
+  </section>
+
+  <!-- B -->
+  <section class="card" data-v="b">
+    <div class="title"><span class="badge">B</span><h2>莫兰迪低饱和</h2><span class="rec">推荐</span></div>
+    <p class="desc">降低课程块饱和度，加大行高和圆角，整体更松弛，适合长时间看。</p>
+    <div class="mini">
+      <div class="h"></div><div class="h">一</div><div class="h">二</div><div class="h">三</div><div class="h">四</div><div class="h today">五</div>
+      <div class="t">1</div>
+      <div class="course" style="--h:222; grid-column:2; grid-row:2 / span 2">高等数学<small>A101</small></div>
+      <div class="course" style="--h:222; grid-column:4; grid-row:2 / span 2">高等数学<small>A101</small></div>
+      <div class="course" style="--h:20; grid-column:5; grid-row:2 / span 2">操作系统<small>D401</small></div>
+      <div class="split" style="grid-column:6; grid-row:2 / span 3">
+        <div class="course" style="--h:156">数据结构</div>
+        <div class="course" style="--h:28">程序设计</div>
+      </div>
+      <div class="t">2</div>
+      <div class="t">3</div>
+      <div class="course" style="--h:156; grid-column:3; grid-row:4 / span 2">数据结构<small>C305</small></div>
+      <div class="course" style="--h:353; grid-column:5; grid-row:4 / span 2">大学英语<small>B203</small></div>
+      <div class="t">4</div>
+      <div class="t">5</div>
+      <div class="course" style="--h:353; grid-column:2; grid-row:6 / span 2">大学英语<small>B203</small></div>
+      <div class="course" style="--h:186; grid-column:4; grid-row:6 / span 2">线性代数<small>A102</small></div>
+      <div class="course" style="--h:42; grid-column:6; grid-row:6 / span 2">毛概<small>F102</small></div>
+      <div class="t">6</div>
+    </div>
+    <div class="specs"><span>行高 64dp</span><span>时间列 50dp</span><span>课程名 11.5sp</span><span>教室 9.5sp</span><span>圆角 12dp</span></div>
+    <div class="dots">
+      <span class="dot" style="background:hsl(222 34% 55%)"></span><span class="dot" style="background:hsl(156 34% 55%)"></span>
+      <span class="dot" style="background:hsl(28 34% 55%)"></span><span class="dot" style="background:hsl(353 34% 55%)"></span>
+      <span class="dot" style="background:hsl(186 34% 55%)"></span><span class="dot" style="background:hsl(42 34% 55%)"></span>
+    </div>
+  </section>
+
+  <!-- C -->
+  <section class="card" data-v="c">
+    <div class="title"><span class="badge">C</span><h2>高对比标签</h2></div>
+    <p class="desc">更强色块与色条，时间列收窄给课程让位，最接近市面课表的醒目风格。</p>
+    <div class="mini">
+      <div class="h"></div><div class="h">一</div><div class="h">二</div><div class="h">三</div><div class="h">四</div><div class="h today">五</div>
+      <div class="t">1</div>
+      <div class="course" style="--h:222; grid-column:2; grid-row:2 / span 2">高等数学<small>A101</small></div>
+      <div class="course" style="--h:222; grid-column:4; grid-row:2 / span 2">高等数学<small>A101</small></div>
+      <div class="course" style="--h:20; grid-column:5; grid-row:2 / span 2">操作系统<small>D401</small></div>
+      <div class="split" style="grid-column:6; grid-row:2 / span 3">
+        <div class="course" style="--h:156">数据结构</div>
+        <div class="course" style="--h:28">程序设计</div>
+      </div>
+      <div class="t">2</div>
+      <div class="t">3</div>
+      <div class="course" style="--h:156; grid-column:3; grid-row:4 / span 2">数据结构<small>C305</small></div>
+      <div class="course" style="--h:353; grid-column:5; grid-row:4 / span 2">大学英语<small>B203</small></div>
+      <div class="t">4</div>
+      <div class="t">5</div>
+      <div class="course" style="--h:353; grid-column:2; grid-row:6 / span 2">大学英语<small>B203</small></div>
+      <div class="course" style="--h:186; grid-column:4; grid-row:6 / span 2">线性代数<small>A102</small></div>
+      <div class="course" style="--h:42; grid-column:6; grid-row:6 / span 2">毛概<small>F102</small></div>
+      <div class="t">6</div>
+    </div>
+    <div class="specs"><span>行高 66dp</span><span>时间列 44dp</span><span>课程名 11.5sp</span><span>教室 9.5sp</span><span>圆角 8dp</span></div>
+    <div class="dots">
+      <span class="dot" style="background:hsl(222 75% 50%)"></span><span class="dot" style="background:hsl(156 75% 50%)"></span>
+      <span class="dot" style="background:hsl(28 75% 50%)"></span><span class="dot" style="background:hsl(353 75% 50%)"></span>
+      <span class="dot" style="background:hsl(186 75% 50%)"></span><span class="dot" style="background:hsl(42 75% 50%)"></span>
+    </div>
+  </section>
+</div>
+
+<p class="note">行高会做成设置项：紧凑 / 标准 / 舒适，选中的版本作为标准档。色相仍由用户选的课程颜色决定。</p>
+
+<script>
+  const b = document.getElementById('toggle');
+  b.addEventListener('click', () => {
+    document.body.classList.toggle('light');
+    b.textContent = document.body.classList.contains('light') ? '切换深色' : '切换浅色';
+  });
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 package com.zhike.schedule.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.zhike.schedule.data.CourseStyle
 
 /**
  * 一门课在界面上需要的三种颜色。
@@ -29,23 +30,43 @@ data class CourseColors(
  * 原色只用来提供色相——饱和度和明度一律由主题决定，用户选的颜色再鲜艳，
  * 落进深色主题也是柔和的。
  */
-fun courseColors(argb: Int, dark: Boolean): CourseColors {
+fun courseColors(
+    argb: Int,
+    dark: Boolean,
+    style: CourseStyle = CourseStyle.SOLID
+): CourseColors {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(argb, hsv)
     val h = hsv[0]
 
-    return if (dark) {
-        CourseColors(
-            container = Color.hsl(h, 0.62f, 0.55f, 0.17f),
-            content = Color.hsl(h, 0.70f, 0.80f),
-            accent = Color.hsl(h, 0.60f, 0.62f)
-        )
-    } else {
-        CourseColors(
-            container = Color.hsl(h, 0.68f, 0.53f, 0.13f),
-            content = Color.hsl(h, 0.52f, 0.28f),
-            accent = Color.hsl(h, 0.66f, 0.56f)
-        )
+    return when (style) {
+        CourseStyle.SOLID -> if (dark) {
+            CourseColors(
+                container = Color.hsl(h, 0.56f, 0.40f),
+                content = Color.hsl(h, 0.22f, 0.97f),
+                accent = Color.hsl(h, 0.70f, 0.68f)
+            )
+        } else {
+            CourseColors(
+                container = Color.hsl(h, 0.66f, 0.88f),
+                content = Color.hsl(h, 0.52f, 0.22f),
+                accent = Color.hsl(h, 0.66f, 0.45f)
+            )
+        }
+
+        CourseStyle.SOFT -> if (dark) {
+            CourseColors(
+                container = Color.hsl(h, 0.56f, 0.52f, 0.40f),
+                content = Color.hsl(h, 0.62f, 0.90f),
+                accent = Color.hsl(h, 0.66f, 0.68f)
+            )
+        } else {
+            CourseColors(
+                container = Color.hsl(h, 0.62f, 0.55f, 0.18f),
+                content = Color.hsl(h, 0.55f, 0.26f),
+                accent = Color.hsl(h, 0.64f, 0.50f)
+            )
+        }
     }
 }
 
